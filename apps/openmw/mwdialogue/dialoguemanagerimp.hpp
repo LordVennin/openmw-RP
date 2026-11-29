@@ -74,7 +74,9 @@ namespace MWDialogue
 
         std::optional<Interpreter::Program> compile(const std::string& cmd, const MWWorld::Ptr& actor);
 
-        void executeScript(const std::string& script, const MWWorld::Ptr& actor);
+        /// Compiles and runs `script` with `actor`'s locals, as vanilla does after showing one of their lines.
+        /// @return false if it failed to compile or threw (the error is logged)
+        bool executeScript(const std::string& script, const MWWorld::Ptr& actor);
 
         void executeTopic(const ESM::RefId& topic, ResponseCallback* callback);
 
@@ -95,6 +97,8 @@ namespace MWDialogue
         int getTopicFlag(const ESM::RefId& topicId) const override;
 
         bool inJournal(const ESM::RefId& topicId, const ESM::RefId& infoId) const override;
+
+        bool runResultScript(const std::string& script, const MWWorld::Ptr& actor) override;
 
         void addTopic(const ESM::RefId& topic) override;
 

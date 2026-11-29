@@ -222,12 +222,20 @@ local function onApplyTransfer(data)
             result.ok = true
             result.count = count
             if data.effects then
-                result.applied = applyEffects(player, npc, data.effects)
-                print(string.format('LLM handover: %s gave %s to %s; vanilla line "%s" -> journal=%s locals=%s '
-                    .. 'disposition=%s others=%s rewards=%d factionRep=%s', types.NPC.record(player).name, data.item,
-                    types.NPC.record(npc).name, tostring(data.effects.text), tostring(result.applied.journal),
-                    tostring(result.applied.locals), tostring(result.applied.disposition),
-                    tostring(result.applied.others), #result.applied.rewards, tostring(result.applied.factionRep)))
+                if data.effects.script then
+                    -- The player script runs the vanilla line's own script through the engine
+                    -- (openmw.llm.runResultScript) and comes back with LLMHandoverDone; the parsed subset is only
+                    -- the fallback for when that fails, so nothing is applied here.
+                    result.script = data.effects.script
+                    result.applied = { rewards = {} }
+                else
+                    result.applied = applyEffects(player, npc, data.effects)
+                    print(string.format('LLM handover: %s gave %s to %s; vanilla line "%s" -> journal=%s locals=%s '
+                        .. 'disposition=%s others=%s rewards=%d factionRep=%s', types.NPC.record(player).name, data.item,
+                        types.NPC.record(npc).name, tostring(data.effects.text), tostring(result.applied.journal),
+                        tostring(result.applied.locals), tostring(result.applied.disposition),
+                        tostring(result.applied.others), #result.applied.rewards, tostring(result.applied.factionRep)))
+                end
             end
         else
             result.error = 'not enough items'
@@ -251,6 +259,20 @@ return {
     },
     eventHandlers = {
         LLMApplyTransfer = onApplyTransfer,
+        -- The player script is done with a handover's vanilla result script: it ran, so the world already has
+        -- everything that line does and only the NPC's fresh script variables are asked for; it failed, so the
+        -- parsed subset is applied instead. The locals go first: the player script continues its turn on
+        -- LLMTransferApplied, and the reply is built from those variables.
+        LLMHandoverDone = function(data)
+            local applied = { rewards = {} }
+            if not data.scriptRan and data.effects then
+                applied = applyEffects(data.player, data.npc, data.effects)
+            end
+            print(string.format('LLM handover: result script %s for %s', data.scriptRan and 'ran' or 'failed',
+                types.NPC.record(data.npc).name))
+            data.player:sendEvent('LLMLocals', { npc = data.npc, vars = localVariables(data.npc) })
+            data.player:sendEvent('LLMTransferApplied', { ok = true, applied = applied })
+        end,
         LLMGetLocals = function(data)
             data.player:sendEvent('LLMLocals', { npc = data.npc, vars = localVariables(data.npc) })
         end,

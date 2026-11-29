@@ -262,22 +262,34 @@ namespace MWDialogue
         return program;
     }
 
-    void DialogueManager::executeScript(const std::string& script, const MWWorld::Ptr& actor)
+    bool DialogueManager::executeScript(const std::string& script, const MWWorld::Ptr& actor)
     {
-        if (const std::optional<Interpreter::Program> program = compile(script, actor))
+        const std::optional<Interpreter::Program> program = compile(script, actor);
+        if (!program)
+            return false;
+
+        try
         {
-            try
-            {
-                MWScript::InterpreterContext interpreterContext(&actor.getRefData().getLocals(), actor);
-                Interpreter::Interpreter interpreter;
-                MWScript::installOpcodes(interpreter);
-                interpreter.run(*program, interpreterContext);
-            }
-            catch (const std::exception& error)
-            {
-                Log(Debug::Error) << std::string("Dialogue error: An exception has been thrown: ") + error.what();
-            }
+            MWScript::InterpreterContext interpreterContext(&actor.getRefData().getLocals(), actor);
+            Interpreter::Interpreter interpreter;
+            MWScript::installOpcodes(interpreter);
+            interpreter.run(*program, interpreterContext);
         }
+        catch (const std::exception& error)
+        {
+            Log(Debug::Error) << std::string("Dialogue error: An exception has been thrown: ") + error.what();
+            return false;
+        }
+        return true;
+    }
+
+    bool DialogueManager::runResultScript(const std::string& script, const MWWorld::Ptr& actor)
+    {
+        // The script runs with the actor's locals, so it needs a live reference that is in a cell
+        if (actor.isEmpty() || actor.getBase()->isDeleted() || !actor.isInCell())
+            return false;
+
+        return executeScript(script, actor);
     }
 
     bool DialogueManager::inJournal(const ESM::RefId& topicId, const ESM::RefId& infoId) const

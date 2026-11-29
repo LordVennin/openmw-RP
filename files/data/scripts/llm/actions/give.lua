@@ -5,6 +5,10 @@
 --   give_item  (proposal) the NPC hands the player something in their reply; the player accepts or refuses.
 -- Only items actually in the giver's inventory and mentioned in the exchange can be named by the model.
 
+local async = require('openmw.async')
+local llm = require('openmw.llm')
+local types = require('openmw.types')
+
 local handover = require('scripts.llm.handover')
 local check = require('scripts.llm.actions.check')
 
@@ -51,6 +55,72 @@ local function useQuestAmount(game, turn, transfer, candidates)
     end
 end
 
+-- The rewards a vanilla script gave the player, for the notices and the reply prompt: the script moved them
+-- itself, so this only describes what it does.
+local function rewardLabels(rewards)
+    local labels = {}
+    for _, reward in ipairs(rewards or {}) do
+        local name = reward.id
+        local ok, record = pcall(function()
+            return types.Item.record(reward.id)
+        end)
+        if ok and record and record.name then
+            name = record.name
+        end
+        labels[#labels + 1] = { name = name, count = reward.count }
+    end
+    return labels
+end
+
+-- What an exchange leaves behind once it is settled: the notices, and what the NPC remembers from now on
+local function report(game, turn, options, result, effects, done)
+    local label = itemLabel(result.name, result.count)
+    game.notice(result.transfer == check.PLAYER_GIVES and 'itemRemoved' or 'itemAdded', { item = label })
+    -- No journal notice here: the engine shows "Your journal has been updated" itself when an entry is added
+    local rewards = {}
+    for _, reward in ipairs(result.applied and result.applied.rewards or {}) do
+        local rewardLabel = itemLabel(reward.name, reward.count)
+        rewards[#rewards + 1] = rewardLabel
+        game.notice('itemAdded', { item = rewardLabel })
+    end
+    local event
+    if options.event then
+        event = options.event
+    elseif effects and effects.note then
+        event = effects.note
+    elseif result.transfer == check.PLAYER_GIVES then
+        event = string.format('The stranger gave %s %s.', turn.npcName, label)
+    else
+        event = string.format('%s gave the stranger %s.', turn.npcName, label)
+    end
+    if #rewards > 0 then
+        event = event .. string.format(' %s rewarded the stranger with %s.', turn.npcName, table.concat(rewards, ', '))
+    end
+    game.historyEvent(turn.npc, event)
+    done(result, label, rewards, effects)
+end
+
+-- Runs the matched vanilla line's result script in the engine, with the NPC as the speaker, and settles the
+-- handover once it is over: the script did everything itself when it ran, so the parsed subset is not applied
+-- too; when it did not, the global script applies that subset instead. Either way the turn waits for the NPC's
+-- fresh script variables, so the reply is written with what the script changed.
+local function runResultScript(game, turn, options, result, effects, done)
+    llm.runResultScript(turn.npc, result.script, async:callback(function(ok)
+        game.globalRequest(turn, 'LLMHandoverDone', {
+            player = game.player,
+            npc = turn.npc,
+            effects = effects,
+            scriptRan = ok,
+        }, function(finish)
+            result.applied = finish.applied
+            if ok then
+                result.applied.rewards = rewardLabels(effects.rewards)
+            end
+            report(game, turn, options, result, effects, done)
+        end)
+    end))
+end
+
 -- Moves the item through the global script, with vanilla quest effects when the player gives, then calls
 -- done(result, label, rewards, effects) once it has happened (result.ok false if it failed).
 -- @param options { event = history event instead of the default, noQuestEffects = true } (optional)
@@ -78,30 +148,11 @@ local function applyTransfer(game, turn, transfer, done, options)
             done(result)
             return
         end
-        local label = itemLabel(result.name, result.count)
-        game.notice(result.transfer == check.PLAYER_GIVES and 'itemRemoved' or 'itemAdded', { item = label })
-        -- No journal notice here: the engine shows "Your journal has been updated" itself when an entry is added
-        local rewards = {}
-        for _, reward in ipairs(result.applied and result.applied.rewards or {}) do
-            local rewardLabel = itemLabel(reward.name, reward.count)
-            rewards[#rewards + 1] = rewardLabel
-            game.notice('itemAdded', { item = rewardLabel })
+        if result.script then
+            runResultScript(game, turn, options, result, effects, done)
+            return
         end
-        local event
-        if options.event then
-            event = options.event
-        elseif effects and effects.note then
-            event = effects.note
-        elseif result.transfer == check.PLAYER_GIVES then
-            event = string.format('The stranger gave %s %s.', turn.npcName, label)
-        else
-            event = string.format('%s gave the stranger %s.', turn.npcName, label)
-        end
-        if #rewards > 0 then
-            event = event .. string.format(' %s rewarded the stranger with %s.', turn.npcName, table.concat(rewards, ', '))
-        end
-        game.historyEvent(turn.npc, event)
-        done(result, label, rewards, effects)
+        report(game, turn, options, result, effects, done)
     end)
 end
 

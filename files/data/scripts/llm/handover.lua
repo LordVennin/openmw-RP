@@ -1,9 +1,13 @@
 -- Finds what vanilla Morrowind does when the player hands an item to an NPC, so items given during an AI
 -- conversation advance quests the same way. Hundreds of dialogue lines take an item from the player in their
 -- result script (`player->removeitem "x" 1`), usually together with `Journal <quest> <stage>`. When the player gives
--- item X to an NPC, the NPC's first line that removes X and passes its filters is used, and only a safe subset of
--- its result script is applied: journal entries, the NPC's own local variables, disposition changes (the
--- speaker's and other NPCs'), item rewards to the player and faction reputation. The values are vanilla's own.
+-- item X to an NPC, the NPC's first line that removes X and passes its filters is used, and the engine runs that
+-- line's own result script (openmw.llm.runResultScript), so the effects are vanilla's, from vanilla's interpreter.
+-- Its `player->removeitem` for the handed-over item is stripped first: the mod has already moved the item.
+-- The script text comes with a parse of the same script (`parseResultScript`), which keeps a safe subset of it:
+-- journal entries, the NPC's own local variables, disposition changes (the speaker's and other NPCs'), item
+-- rewards to the player and faction reputation. That subset is what the reply prompt is told, what the notices
+-- list, and what is applied when the script cannot run: it contains `choice` or `goodbye`, or the engine refused.
 
 local core = require('openmw.core')
 local types = require('openmw.types')
@@ -152,6 +156,78 @@ function M.parseResultScript(script)
     return effects
 end
 
+-- The `"<id>" <count>` pairs of a removeitem command: a list of { id, from, to }, positions in `line` (already
+-- lowercase) starting after the command itself. Returns nil when the line is not that plain shape.
+local function removeItemPairs(line, from)
+    local items = {}
+    local pos = from
+    while true do
+        local idFrom, idTo, id = line:find('^"?([^"%s,]+)"?', pos)
+        if not id then
+            return items
+        end
+        local countFrom, countTo = line:find('^[^%s,;]+', line:match('^[%s,]*()', idTo + 1))
+        if not countFrom then
+            return nil
+        end
+        items[#items + 1] = { id = id, from = idFrom, to = countTo }
+        pos = line:match('^[%s,]*()', countTo + 1)
+    end
+end
+
+-- Drops the commands that take `itemId` from the player from a result script, so running it does not take the
+-- handed-over item a second time: the mod has already moved it. Everything else stays, including the lines that
+-- take other items and the other items of a line that takes several.
+function M.stripRemoveItems(script, itemId)
+    local wanted = itemId:lower()
+    local out = {}
+    for rawLine in (script .. '\n'):gmatch('([^\r\n]*)\r?\n') do
+        -- positions are found in the lowercase line, which has the same bytes as the original
+        local line = rawLine:lower()
+        local commentAt = line:find(';', 1, true) or (#line + 1)
+        local code = line:sub(1, commentAt - 1)
+        local comment = commentAt > #line and '' or (' ' .. rawLine:sub(commentAt))
+        local drop, kept = false, nil
+        local from = code:match('^%s*player%s*,?%s*%->%s*,?%s*removeitem%s*,?%s*()')
+        if from then
+            local items = removeItemPairs(code, from)
+            if not items then
+                drop = code:find(wanted, 1, true) ~= nil
+            else
+                local parts, found = {}, false
+                for _, item in ipairs(items) do
+                    if item.id == wanted then
+                        found = true
+                    else
+                        parts[#parts + 1] = rawLine:sub(item.from, item.to)
+                    end
+                end
+                drop = found and #parts == 0
+                if found and #parts > 0 then
+                    kept = rawLine:sub(1, from - 1) .. table.concat(parts, ' ') .. comment
+                end
+            end
+        end
+        if not drop then
+            out[#out + 1] = kept or rawLine
+        end
+    end
+    return table.concat(out, '\n')
+end
+
+-- Whether the engine can run this script outside vanilla's response flow: a line that asks the player something
+-- (`choice`) would put vanilla's choices next to the mod's own, and `goodbye` would end the conversation. Those
+-- lines keep the parsed subset.
+function M.canRun(script)
+    for rawLine in (script .. '\n'):gmatch('([^\r\n]*)\r?\n') do
+        local line = rawLine:lower():gsub('%s*;.*$', ''):gsub('^%s+', '')
+        if line:match('^choice%s') or line:match('^goodbye%s*$') then
+            return false
+        end
+    end
+    return true
+end
+
 local function hasEffects(effects)
     return effects.journal ~= nil or effects.disposition ~= nil or next(effects.locals) ~= nil
         or next(effects.others) ~= nil or #effects.rewards > 0 or #effects.factionRep > 0
@@ -162,7 +238,8 @@ end
 -- @param itemId record id of the item being given (before it moves, so "player has the item" conditions pass)
 -- @param locals the NPC's mwscript variables, or nil
 -- @param count how many are being given; lines that take more than that don't match
--- @return effects table with `text` (the matched vanilla line) and `topic`, or nil
+-- @return effects table with `text` (the matched vanilla line), `topic` and `script` (that line's result script,
+--         ready to run in the engine; nil when it has to stay with the parsed subset), or nil
 function M.find(npc, player, itemId, locals, count)
     local override = findOverride(npc, player, itemId)
     if override then
@@ -193,6 +270,9 @@ function M.find(npc, player, itemId, locals, count)
             if not stageReached and hasEffects(effects) then
                 effects.text = info.text
                 effects.topic = candidate.record.name
+                if M.canRun(info.resultScript) then
+                    effects.script = M.stripRemoveItems(info.resultScript, itemId)
+                end
                 return effects
             end
         end

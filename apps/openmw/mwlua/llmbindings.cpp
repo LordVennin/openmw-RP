@@ -253,6 +253,30 @@ namespace MWLua
                 "activateTopicAction");
         };
 
+        // Runs a dialogue result script (the MWScript a vanilla dialogue line carries) with the NPC as the speaker,
+        // as vanilla does after showing that line: journal entries, the NPC's own script variables, rewards. The
+        // interpreter changes the world, so it runs on the main thread; `callback` (an async:callback) gets whether
+        // it ran. Scripts that ask the player something (`choice`) or end the conversation (`goodbye`) are left to
+        // vanilla's own flow: outside it they would mix vanilla's choices into the mod's own or close the window.
+        api["runResultScript"] = [context](const Object& npc, std::string script,
+                                     const sol::optional<sol::table>& callback) {
+            Object actor = npc;
+            std::optional<LuaUtil::Callback> cb;
+            if (callback.has_value())
+                cb = LuaUtil::Callback::fromLua(*callback);
+            context.mLuaManager->addAction(
+                [actor, script = std::move(script), cb = std::move(cb)] {
+                    bool ok = false;
+                    MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
+                    if (windowManager->containsMode(MWGui::GM_Dialogue))
+                        ok = MWBase::Environment::get().getDialogueManager()->runResultScript(
+                            script, actor.ptrOrEmpty());
+                    if (cb)
+                        cb->tryCall(ok);
+                },
+                "runResultScriptAction");
+        };
+
         // Whether vanilla dialogue is waiting for the player to pick a choice
         api["isInChoice"] = [] { return MWBase::Environment::get().getDialogueManager()->isInChoice(); };
 

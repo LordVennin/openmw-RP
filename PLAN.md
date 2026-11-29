@@ -71,7 +71,7 @@ Make "build unmodified OpenMW from source" phase zero: the codebase is large C++
 - [x] Phase 2.5: bundle llama-server in CMake; the game auto-launches it. Also add user-facing context settings: one context size feeds both llama-server's `-c` and the mod's prompt budget (`scripts/llm/budget.lua`). Also a setting for how long an NPC refuses to talk after ending a conversation (off, short, or the current 24h/72h).
 - [x] Phase 3: write the Lua mod: card loader, prompt builder, chat window. Built as a text input inside the vanilla dialogue window (see below).
 - [x] Phase 3.5: launcher AI tab: GPU detection, model download, settings (see below).
-- [ ] Phase 4: add game actions, memory, and the lorebook. In progress:
+- [x] Phase 4: add game actions, memory, and the lorebook.
   - [x] item and gold exchange, confirmed with dialogue choices
   - [x] quest effects and rewards taken from vanilla handover dialogue
   - [x] starter lorebook
@@ -79,8 +79,8 @@ Make "build unmodified OpenMW from source" phase zero: the codebase is large C++
   - [x] followers: follow, wait, go home
   - [x] rolling memory summaries
   - [x] other actions (attack, ending the conversation)
-  - [ ] running vanilla result scripts faithfully (needs an engine binding to execute MWScript)
-- [ ] Phase 5: sturdier actions before more character content (see below). In progress:
+  - [x] running vanilla result scripts faithfully (needs an engine binding to execute MWScript)
+- [x] Phase 5: sturdier actions before more character content (see below):
   - [x] the dialogue window can't be closed while the NPC is answering
   - [x] action registry: one module per action
   - [x] NPC services through conversation, asked for by the player or offered by the NPC
@@ -90,7 +90,6 @@ Make "build unmodified OpenMW from source" phase zero: the codebase is large C++
   - [x] learning topics from AI replies (vanilla's rule, run by the engine)
   - [x] directions to real places and people in the area
   - [x] joining factions and advancing in rank (vanilla's own topics)
-  - [ ] more actions on the registry (bounties)
 - [ ] Character content: more cards and lore. Secret memberships (e.g. Blades trainers) must stay secret: the `[Scene]` note currently lists every faction the NPC belongs to, so cards or a secret-faction list need to tell the model to hide them.
 
 Phases 2.5 and 3.5 come from [DISTRIBUTION.md](DISTRIBUTION.md), which covers bundling llama-server and the launcher AI tab.
@@ -123,12 +122,14 @@ The player talks to any NPC in their own words from the vanilla dialogue window.
 3. **Applying it:** `scripts/llm/global.lua` moves the item, and the reply is written knowing what happened.
 4. **After the reply:** a second check looks only for the NPC giving something ("Accept X" / "Refuse").
 
-**Quest effects without per-quest code:** `handover.lua` finds the NPC's vanilla dialogue line whose result script takes the given item from the player. 440 such lines exist in Morrowind.esm. It applies the safe part of that script:
+**Quest effects without per-quest code:** `handover.lua` finds the NPC's vanilla dialogue line whose result script takes the given item from the player. 440 such lines exist in Morrowind.esm. The engine runs that line's own script with the NPC as the speaker (`openmw.llm.runResultScript`, a thin binding over the dialogue manager's own `executeScript`), so the effects are vanilla's, from vanilla's interpreter: journal entries, the NPC's script variables, disposition, rewards, faction reputation, and what the first version dropped (`AddTopic`, `PCRaiseRank`, `SetFight`, global variables, `if` blocks). The line's `player->removeitem` for the handed-over item is stripped from the text first, since the mod has already moved it, and the turn waits for the script and the NPC's fresh variables before the reply. A script that asks the player something (`choice`) or says `goodbye` would answer into the mod's own choices or close the window, so those lines, and any line whose script the engine cannot run, fall back to a parsed subset of it:
 - journal entries;
 - the NPC's own variables;
 - disposition, the NPC's own and other NPCs' (deferred until that NPC is loaded);
 - item rewards;
 - faction reputation.
+
+The parsed values are also what the reply prompt and the notices are told, whichever of the two ran.
 
 If the player doesn't name an amount, the quest's required amount is offered (e.g. Vodunius Nuccius's 100 drakes). The vanilla reaction line and rewards are given to the model, so the reply plays them out. Optional `llm/quests/*.json` hooks can override auto-detection.
 
