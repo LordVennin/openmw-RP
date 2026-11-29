@@ -221,6 +221,41 @@ namespace MWLua
                 "setTalkRefusalAction");
         };
 
+        // Which of a list of topic ids the NPC in the open dialogue has an answer for (vanilla's actor-known topics):
+        // returns a set, { [topicId] = true }
+        api["actorKnowsTopics"] = [](sol::this_state lua, const sol::table& topicIds) {
+            std::vector<std::string> ids;
+            std::vector<ESM::RefId> refIds;
+            for (std::size_t i = 1; i <= topicIds.size(); ++i)
+            {
+                ids.push_back(topicIds.get<std::string>(i));
+                refIds.push_back(ESM::RefId::deserializeText(ids.back()));
+            }
+            const std::vector<bool> known = MWBase::Environment::get().getDialogueManager()->actorKnowsTopics(refIds);
+            sol::table result(lua, sol::create);
+            for (std::size_t i = 0; i < ids.size(); ++i)
+                if (known[i])
+                    result[ids[i]] = true;
+            return result;
+        };
+
+        // Asks the NPC in the open dialogue about a topic, as clicking it does: vanilla shows its response and choices
+        // and runs the line's result script (joining a faction, a promotion...). The topic becomes known.
+        api["activateTopic"] = [context](std::string topicId) {
+            context.mLuaManager->addAction(
+                [topicId = std::move(topicId)] {
+                    MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
+                    if (!windowManager->containsMode(MWGui::GM_Dialogue))
+                        return;
+                    MWBase::Environment::get().getDialogueManager()->addTopic(ESM::RefId::deserializeText(topicId));
+                    windowManager->getDialogueWindow()->activateTopic(topicId);
+                },
+                "activateTopicAction");
+        };
+
+        // Whether vanilla dialogue is waiting for the player to pick a choice
+        api["isInChoice"] = [] { return MWBase::Environment::get().getDialogueManager()->isInChoice(); };
+
         api["setDialogueBusy"] = [context](bool busy) {
             context.mLuaManager->addAction(
                 [busy] {

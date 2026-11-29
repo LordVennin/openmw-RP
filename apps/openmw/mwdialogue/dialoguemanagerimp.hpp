@@ -67,6 +67,7 @@ namespace MWDialogue
         std::vector<ESM::RefId> parseTopicIdsFromText(const std::string& text) const;
         void addTopicsFromText(const std::string& text) override;
         bool isTopicKnown(const ESM::RefId& topic) const override { return mKnownTopics.contains(topic); }
+        std::vector<bool> actorKnowsTopics(const std::vector<ESM::RefId>& topics) override;
 
         void updateActorKnownTopics();
         void updateGlobals();

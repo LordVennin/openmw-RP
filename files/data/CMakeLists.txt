@@ -127,6 +127,7 @@ set(BUILTIN_DATA_FILES
 
     # AI dialogue (openmw.llm)
     scripts/llm/actions/check.lua
+    scripts/llm/actions/faction.lua
     scripts/llm/actions/follow.lua
     scripts/llm/actions/give.lua
     scripts/llm/actions/persuade.lua

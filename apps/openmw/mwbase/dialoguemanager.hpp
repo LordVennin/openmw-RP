@@ -66,6 +66,9 @@ namespace MWBase
         /// Whether the player knows the topic (it would show in a topic list)
         virtual bool isTopicKnown(const ESM::RefId& topic) const = 0;
 
+        /// Which of `topics` the current dialogue actor has an answer for (they would show for them once known)
+        virtual std::vector<bool> actorKnowsTopics(const std::vector<ESM::RefId>& topics) = 0;
+
         virtual void addChoice(std::string_view text, int choice) = 0;
         virtual const std::vector<std::pair<std::string, int>>& getChoices() const = 0;
 

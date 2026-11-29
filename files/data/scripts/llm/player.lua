@@ -15,6 +15,7 @@ local budget = require('scripts.llm.budget')
 local cards = require('scripts.llm.cards')
 local check = require('scripts.llm.actions.check')
 local directions = require('scripts.llm.directions')
+local faction = require('scripts.llm.actions.faction')
 local generated = require('scripts.llm.generated')
 local json = require('scripts.llm.json')
 local knowledge = require('scripts.llm.knowledge')
@@ -65,6 +66,9 @@ local blocked = {}
 -- dialogue window never opens. Its list is cleared with the game, so it is set again after loading.
 local blockedNpcs = {}
 local resendRefusals = false
+-- Frames since a vanilla topic was opened by an action, while watching for its choices; nil when not watching
+local vanillaChoiceFrames = nil
+local vanillaChoiceShown = false
 
 local function refuseToTalk(npc, untilTime)
     blocked[npc.id] = untilTime
@@ -384,6 +388,12 @@ function game.continueTurn(turn)
     setInput(false, l10n('thinking', { name = turn.npcName }))
     startReply(turn)
 end
+-- Asks the NPC about a vanilla topic instead of an AI reply, as clicking it does: vanilla answers, offers its choices
+-- and runs the line's script (joining a faction, a promotion). The text box waits while vanilla shows choices.
+function game.activateTopic(turn, topicId)
+    llm.activateTopic(topicId)
+    vanillaChoiceFrames = 0
+end
 -- Sends an event to the global script and waits for its result (the global script answers with
 -- LLMTransferApplied), then calls done(result)
 function game.globalRequest(turn, name, payload, done)
@@ -459,6 +469,8 @@ local function checkContext(turn, kind, reply)
     if kind == registry.INTENT then
         ctx.candidates = check.findCandidates({ turn.userText }, inventoryItems(self.object), {},
             turn.limits.actionCandidates)
+        local factionInfo = faction.forNpc()
+        ctx.joinTopics, ctx.canAdvance = factionInfo.joinTopics, factionInfo.canAdvance
     else
         ctx.candidates = check.findCandidates({ turn.userText, reply }, {}, inventoryItems(turn.npc),
             turn.limits.actionCandidates)
@@ -496,19 +508,24 @@ local function startCheck(turn, kind, reply, onResult)
     return started
 end
 
--- Runs an action's effect; true if it took over the turn (it waits for a choice before the reply)
+-- Runs an action's effect. Returns 'paused' if it took over the turn (it waits for a choice before the reply),
+-- 'done' if it answered the player itself (a vanilla topic), or nil
 local function runAction(turn, chosen)
     local ok, result = pcall(chosen.entry.run, game, turn, chosen.params)
     if not ok then
         print('LLM action ' .. chosen.entry.name .. ': ' .. tostring(result))
-        return false
+        return nil
     end
-    return result == 'paused'
+    return result
 end
 
 -- Before the reply: what does the player do in this line?
 local function onIntent(turn, chosen)
-    if chosen and runAction(turn, chosen) then
+    local result = chosen and runAction(turn, chosen)
+    if result == 'paused' then
+        return
+    elseif result == 'done' then
+        finishTurn()
         return
     end
     startReply(turn)
@@ -1086,6 +1103,24 @@ return {
                         llm.setTalkRefusal(npc, blocked[id], l10n('refusesToTalk', { name = types.NPC.record(npc).name }))
                     end
                 end
+            end
+            -- A vanilla topic opened by an action may wait for a choice (an oath): the text box waits with it. The
+            -- topic opens a frame later, so give it a moment before deciding it has none.
+            if vanillaChoiceFrames and dialogueNpc and not pending then
+                vanillaChoiceFrames = vanillaChoiceFrames + 1
+                if llm.isInChoice() then
+                    if not vanillaChoiceShown then
+                        vanillaChoiceShown = true
+                        setInput(false, l10n('chooseHint'))
+                    end
+                elseif vanillaChoiceFrames > 2 then
+                    if vanillaChoiceShown then
+                        setInput(true)
+                    end
+                    vanillaChoiceFrames, vanillaChoiceShown = nil, false
+                end
+            elseif vanillaChoiceFrames and not dialogueNpc then
+                vanillaChoiceFrames, vanillaChoiceShown = nil, false
             end
             if waitingForServer and dialogueNpc and not pending and not serverHint() then
                 setInput(true)

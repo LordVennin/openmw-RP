@@ -23,13 +23,14 @@ M.modules = {
     require('scripts.llm.actions.persuade'),
     require('scripts.llm.actions.follow'),
     require('scripts.llm.actions.service'),
+    require('scripts.llm.actions.faction'),
 }
 
 M.INTENT = 'intent'
 M.PROPOSAL = 'proposal'
 
 -- Answer fields an entry can use, in the order they appear in the schema
-local PARAM_ORDER = { 'item', 'count', 'service' }
+local PARAM_ORDER = { 'item', 'count', 'service', 'faction' }
 
 local PARAMS = {
     item = {
@@ -64,6 +65,25 @@ local PARAMS = {
         end,
         schema = function(ctx)
             return string.format('{"type":"integer","minimum":0,"maximum":%d}', check.maxCount(ctx.candidates))
+        end,
+    },
+    faction = {
+        context = function(ctx)
+            local labels = {}
+            for _, topic in ipairs(ctx.joinTopics) do
+                labels[#labels + 1] = topic.label
+            end
+            return { 'Factions ' .. ctx.npcName .. ' recruits for: ' .. table.concat(labels, ', ') }
+        end,
+        answer = function(ctx, users)
+            return '"faction": one of those factions or "none" (only for ' .. users .. ')'
+        end,
+        schema = function(ctx)
+            local labels = { check.jsonString('none') }
+            for _, topic in ipairs(ctx.joinTopics) do
+                labels[#labels + 1] = check.jsonString(topic.label)
+            end
+            return '{"enum":[' .. table.concat(labels, ',') .. ']}'
         end,
     },
     service = {

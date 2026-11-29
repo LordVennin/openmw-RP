@@ -125,6 +125,18 @@ namespace MWDialogue
         }
     }
 
+    std::vector<bool> DialogueManager::actorKnowsTopics(const std::vector<ESM::RefId>& topics)
+    {
+        std::vector<bool> known(topics.size(), false);
+        if (mActor.isEmpty())
+            return known;
+        // One pass over all topics, as vanilla does for each response
+        updateActorKnownTopics();
+        for (std::size_t i = 0; i < topics.size(); ++i)
+            known[i] = mActorKnownTopics.contains(topics[i]);
+        return known;
+    }
+
     void DialogueManager::updateOriginalDisposition()
     {
         if (mActor.getClass().isNpc())

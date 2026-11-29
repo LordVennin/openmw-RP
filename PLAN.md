@@ -89,7 +89,8 @@ Make "build unmodified OpenMW from source" phase zero: the codebase is large C++
   - [x] bribes
   - [x] learning topics from AI replies (vanilla's rule, run by the engine)
   - [x] directions to real places and people in the area
-  - [ ] more actions on the registry (bounties, joining factions)
+  - [x] joining factions and advancing in rank (vanilla's own topics)
+  - [ ] more actions on the registry (bounties)
 - [ ] Character content: more cards and lore. Secret memberships (e.g. Blades trainers) must stay secret: the `[Scene]` note currently lists every faction the NPC belongs to, so cards or a secret-faction list need to tell the model to hide them.
 
 Phases 2.5 and 3.5 come from [DISTRIBUTION.md](DISTRIBUTION.md), which covers bundling llama-server and the launcher AI tab.
@@ -198,6 +199,16 @@ Fewer options make the classifier more accurate. `player.lua` gives actions a sm
 **Directions** (`scripts/llm/directions.lua`): when the player asks the way ("where", "how do I get", "find"...), the doors in the active cells (by destination, e.g. "Seyda Neen, Arrille's Tradehouse") and the living NPCs whose names match the question go into a `[Directions]` note. Each gets a compass direction and a town-scale distance from the NPC, for example "Arrille's Tradehouse: the door is a short walk away to the north-west". Generic words like "house" alone don't match a place. Each match also names the nearest other building within 30 m as a real landmark, and the model is told not to invent others: it once sent the player "past the well" in Seyda Neen, which has none. At most 3 matches are listed. Places outside the area are still covered by vanilla topic answers and the lorebook.
 
 **Vanilla topic clicks** become "Tell me about X" turns in the AI history. Clicking a topic again moves its answer to the end instead of repeating it, so repeated clicks don't fill the history budget or push the conversation out.
+
+**Joining factions and advancing** (`scripts/llm/actions/faction.lua`): vanilla keeps every rule in dialogue lines.
+- **"join the Mages Guild":** checks expulsion, membership, other Great Houses and the first rank's requirements, then offers its oath and runs `PCJoinFaction` with any extras.
+- **"Advancement":** checks skills, duties, reputation, quest progress and who may promote, then runs `PCRaiseRank`.
+
+So asking to join or advance opens that vanilla topic in the window (`openmw.llm.activateTopic`, the same path as clicking it), and vanilla answers instead of the AI.
+- **Which NPCs offer it:** only NPCs with an answer for the topic, by the engine's actor-known topics (`openmw.llm.actorKnowsTopics`, one pass for all candidates).
+- **Which topics count:** the join topics are those named "join …" whose lines run `PCJoinFaction`; quest joins like the Blades are left to their quests.
+- **During vanilla's choices:** the AI text box waits (`openmw.llm.isInChoice`).
+- **Live test:** all 7 join, advance and none lines were classified right (43 of 45 overall).
 
 **Streaming replies** (the Stream Replies setting, off by default): the reply request asks llama-server to stream, and `llm.request(..., { stream = callback })` reads the server-sent events on the worker thread. Each frame, the callback gets the new event payloads, always before the request's final callback. The reply grows in the dialogue window through `llm.setDialogueResponse`, at most every 0.1 s. Each update is sanitized like the final reply, so speaker names and special tokens never flash on screen. The finished, trimmed reply then replaces it. Only the reply streams; the action checks are short JSON answers. If the server fails midway, the partial text stays visible but isn't remembered.
 

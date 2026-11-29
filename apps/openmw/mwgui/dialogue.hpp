@@ -188,6 +188,9 @@ namespace MWGui
         /// After topics were learned outside a vanilla response: refreshes the topic list and the history's topic links
         void refreshTopics();
 
+        /// Asks the actor about a topic, as clicking it in the topic list does (vanilla response, choices, result script)
+        void activateTopic(const std::string& topicId) { onTopicActivated(topicId); }
+
         void onFrame(float dt) override;
         void clear() override { resetReference(); }
 
