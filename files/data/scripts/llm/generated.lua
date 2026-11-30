@@ -25,6 +25,22 @@ local raceFlavour = {
     ['argonian'] = 'Speaks plainly and patiently, sometimes with odd phrasing; distrustful of Dunmer.',
 }
 
+-- How a card treats an NPC's faction, by faction id:
+--   secret  the NPC keeps the membership to themselves: the card says so, and only a fellow member hears of it
+--   public  shown although the record is flagged hidden (the flag only keeps it off the player's stats menu)
+-- Other hidden factions are left out: mods use them for bookkeeping.
+local factionModes = {
+    ['blades'] = 'secret',
+    ['dark brotherhood'] = 'secret',
+    ['twin lamps'] = 'secret',
+    ['talos cult'] = 'secret',
+    ['sixth house'] = 'secret',
+    ['clan aundae'] = 'secret',
+    ['clan berne'] = 'secret',
+    ['clan quarra'] = 'secret',
+    ['skaal'] = 'public',
+}
+
 local services = {
     { key = 'Barter', text = 'trades goods' },
     { key = 'Spells', text = 'sells spells' },
@@ -52,6 +68,42 @@ local function firstSentences(text, count)
     return result ~= '' and result or text
 end
 
+-- Whether the player is a member of the faction in good standing
+local function isMember(player, factionId)
+    if not player then
+        return false
+    end
+    local ok, member = pcall(function()
+        return types.NPC.getFactionRank(player, factionId) > 0 and not types.NPC.isExpelled(player, factionId)
+    end)
+    return ok and member
+end
+
+-- The card's line about one of the NPC's factions, or nil to leave it out
+local function factionLine(npc, player, factionId, he)
+    local faction = core.factions.records[factionId]
+    local mode = factionModes[factionId:lower()]
+    if not faction or (faction.hidden and not mode) then
+        return nil
+    end
+    local rank = types.NPC.getFactionRank(npc, factionId)
+    local rankName = faction.ranks[rank] and faction.ranks[rank].name
+    local rankText = rankName and rankName ~= '' and (', holding the rank of ' .. rankName) or ''
+    if mode ~= 'secret' then
+        if rankText ~= '' then
+            return string.format('%s serves the %s%s.', he, faction.name, rankText)
+        end
+        return string.format('%s belongs to the %s.', he, faction.name)
+    end
+    local line = string.format('%s secretly serves the %s%s.', he, faction.name, rankText)
+    if isMember(player, factionId) then
+        return line .. string.format(' The stranger is a fellow member, so %s may speak of it with them, quietly.',
+            he:lower())
+    end
+    return line .. string.format(' This is a secret: %s never reveals it, hints at it or admits it to the stranger, '
+        .. 'and denies it if asked.', he:lower())
+end
+
 local function cellName(cell)
     if cell.name and cell.name ~= '' then
         return cell.name
@@ -62,8 +114,9 @@ end
 
 -- @param npc the NPC object
 -- @param greeting the vanilla greeting text the NPC just said, if any
+-- @param player the player, to tell a fellow member of a secret faction (optional)
 -- @return a card table in the same shape as cards.load
-function M.build(npc, greeting)
+function M.build(npc, greeting, player)
     local record = types.NPC.record(npc)
     local race = types.NPC.races.record(record.race)
     local class = types.NPC.classes.record(record.class)
@@ -77,16 +130,9 @@ function M.build(npc, greeting)
 
     local ok, factions = pcall(types.NPC.getFactions, npc)
     for _, factionId in ipairs(ok and factions or {}) do
-        local faction = core.factions.records[factionId]
-        if faction and not faction.hidden then
-            local rank = types.NPC.getFactionRank(npc, factionId)
-            local rankName = faction.ranks[rank] and faction.ranks[rank].name
-            if rankName and rankName ~= '' then
-                lines[#lines + 1] = string.format('%s serves the %s, holding the rank of %s.', he, faction.name,
-                    rankName)
-            else
-                lines[#lines + 1] = string.format('%s belongs to the %s.', he, faction.name)
-            end
+        local line = factionLine(npc, player, factionId, he)
+        if line then
+            lines[#lines + 1] = line
         end
     end
 

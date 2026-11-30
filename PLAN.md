@@ -90,7 +90,8 @@ Make "build unmodified OpenMW from source" phase zero: the codebase is large C++
   - [x] learning topics from AI replies (vanilla's rule, run by the engine)
   - [x] directions to real places and people in the area
   - [x] joining factions and advancing in rank (vanilla's own topics)
-- [ ] Character content: more cards and lore. Secret memberships (e.g. Blades trainers) must stay secret: the `[Scene]` note currently lists every faction the NPC belongs to, so cards or a secret-faction list need to tell the model to hide them.
+- [ ] Character content: more cards and lore.
+  - [x] secret memberships stay secret: generated cards describe the Blades, Dark Brotherhood, Twin Lamps, Talos Cult, Sixth House and vampire clans as secrets the NPC denies, unless the player is a fellow member in good standing (`factionModes` in `generated.lua`). The record's hidden flag only keeps a faction off the player's stats menu, so it no longer decides: Skaal is shown, other hidden factions (mod bookkeeping) are left out.
 
 Phases 2.5 and 3.5 come from [DISTRIBUTION.md](DISTRIBUTION.md), which covers bundling llama-server and the launcher AI tab.
 
