@@ -768,14 +768,12 @@ startReply = function(turn)
     local limits = turn.limits
     local history = historyFor(npc)
 
+    -- The hand-written card for this NPC's record, if any mod or data folder has one, on top of the game's facts
     local card = cards.load(npc.recordId)
     if card then
         card = cards.substitute(card, npcName, userName)
-    else
-        card = generated.build(npc, history.greeting, self.object)
     end
-    card.firstMes = history.greeting or card.firstMes
-    card = generated.fit(card, limits.cardTokens)
+    card = generated.fit(generated.build(npc, history.greeting, self.object, card), limits.cardTokens)
 
     local notes = {}
     if history.summary then

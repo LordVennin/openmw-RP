@@ -1,5 +1,8 @@
--- Loads SillyTavern character cards (V1 or V2 "chara_card_v2" JSON) from the VFS. A card for an NPC lives at
--- llm/cards/<record id>.json in any data folder, so mods can add or override cards.
+-- Loads SillyTavern character cards (V1 or V2 "chara_card_v2" JSON) from the VFS. The card for an NPC is
+-- llm/cards/<record id>.json in any data folder (e.g. "llm/cards/caius cosades.json"), found from the NPC being
+-- talked to, so mods can add or override cards without code. A card only needs what the game can't know: name,
+-- race, class, place, factions and services always come from the record (generated.lua), and any field left out
+-- is filled from game data. The card's own name field is not used.
 
 local vfs = require('openmw.vfs')
 

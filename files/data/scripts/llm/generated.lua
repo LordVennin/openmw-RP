@@ -1,6 +1,7 @@
--- Builds a character card from game data for NPCs without a hand-written card. Small models stay in character
--- much better with a substantial card, so this combines the record, race, class and faction with short
--- speech-flavour hints, while keeping every source text to a sentence or two.
+-- Builds the character card the prompt uses. The game's own facts (name, race, class, place, factions, services)
+-- always come from the NPC's record, so they are never wrong; a hand-written card (cards.lua) adds what the game
+-- can't know. Without one, small models still stay in character much better with a substantial card, so short
+-- race and class descriptions and speech-flavour hints fill in, each kept to a sentence or two.
 
 local core = require('openmw.core')
 local types = require('openmw.types')
@@ -112,21 +113,19 @@ local function cellName(cell)
     return region and region.name ~= '' and region.name or 'Vvardenfell'
 end
 
--- @param npc the NPC object
--- @param greeting the vanilla greeting text the NPC just said, if any
+-- What the game itself knows about the NPC, always exact: name, sex, race, class, where they are, their factions
+-- and ranks (secret ones described as secrets) and their services
 -- @param player the player, to tell a fellow member of a secret faction (optional)
--- @return a card table in the same shape as cards.load
-function M.build(npc, greeting, player)
+function M.facts(npc, player)
     local record = types.NPC.record(npc)
     local race = types.NPC.races.record(record.race)
     local class = types.NPC.classes.record(record.class)
     local he = record.isMale and 'He' or 'She'
-    local raceName = race and race.name or 'mer'
-    local className = class and class.name or 'commoner'
 
     local lines = {}
     lines[#lines + 1] = string.format('%s is a %s %s %s, found in %s on the island of Vvardenfell.', record.name,
-        record.isMale and 'male' or 'female', raceName, className:lower(), cellName(npc.cell))
+        record.isMale and 'male' or 'female', race and race.name or 'mer', (class and class.name or 'commoner'):lower(),
+        cellName(npc.cell))
 
     local ok, factions = pcall(types.NPC.getFactions, npc)
     for _, factionId in ipairs(ok and factions or {}) do
@@ -147,26 +146,62 @@ function M.build(npc, greeting, player)
     if #offered > 0 then
         lines[#lines + 1] = he .. ' ' .. table.concat(offered, ', ') .. '.'
     end
+    return table.concat(lines, ' ')
+end
 
+-- Background from the class and race descriptions, for NPCs whose card says nothing about them
+local function background(race, class)
+    local lines = {}
+    local className = class and class.name or 'commoner'
     local classText = class and firstSentences(class.description, 1)
     if classText then
         lines[#lines + 1] = 'About ' .. className:lower() .. 's: ' .. classText
     end
     local raceText = race and firstSentences(race.description, 2)
     if raceText then
-        lines[#lines + 1] = 'About the ' .. raceName .. ' people: ' .. raceText
+        lines[#lines + 1] = 'About the ' .. race.name .. ' people: ' .. raceText
+    end
+    return #lines > 0 and table.concat(lines, ' ') or nil
+end
+
+-- The card the prompt uses: the game's facts about the NPC, then what a hand-written card adds (cards.lua). A card
+-- only says what the game can't: who they are, how they talk, their secrets. Every field it leaves out is filled
+-- from game data, and its own name, race or class are never used: the record's are.
+-- @param npc the NPC object
+-- @param greeting the vanilla greeting text the NPC just said, if any
+-- @param player the player, to tell a fellow member of a secret faction (optional)
+-- @param card a normalized hand-written card, macros substituted, or nil
+-- @return a card table in the shape of cards.load
+function M.build(npc, greeting, player, card)
+    card = card or {}
+    local record = types.NPC.record(npc)
+    local race = types.NPC.races.record(record.race)
+    local class = types.NPC.classes.record(record.class)
+
+    local description = M.facts(npc, player)
+    local about = card.description or background(race, class)
+    if about then
+        description = description .. '\n' .. about
     end
 
-    local personality = raceFlavour[raceName:lower()] or 'Speaks according to their station and upbringing.'
-    personality = personality .. ' Has their own opinions, goals and worries, and talks like an ordinary person '
-        .. 'of Vvardenfell, not like a guide.'
+    local personality = card.personality
+    if not personality then
+        local raceName = race and race.name or ''
+        personality = (raceFlavour[raceName:lower()] or 'Speaks according to their station and upbringing.')
+            .. ' Has their own opinions, goals and worries, and talks like an ordinary person of Vvardenfell, not '
+            .. 'like a guide.'
+    end
 
     return {
         name = record.name,
-        description = table.concat(lines, ' '),
+        description = description,
         personality = personality,
-        scenario = string.format('%s is in %s when a stranger approaches to talk.', record.name, cellName(npc.cell)),
-        firstMes = greeting,
+        scenario = card.scenario
+            or string.format('%s is in %s when a stranger approaches to talk.', record.name, cellName(npc.cell)),
+        firstMes = greeting or card.firstMes,
+        mesExample = card.mesExample,
+        systemPrompt = card.systemPrompt,
+        postHistoryInstructions = card.postHistoryInstructions,
     }
 end
 

@@ -91,6 +91,7 @@ Make "build unmodified OpenMW from source" phase zero: the codebase is large C++
   - [x] directions to real places and people in the area
   - [x] joining factions and advancing in rank (vanilla's own topics)
 - [ ] Character content: more cards and lore.
+  - [x] card system: cards add to the game's facts instead of replacing them, any field optional; cards and lore files are installed without being listed
   - [x] secret memberships stay secret: generated cards describe the Blades, Dark Brotherhood, Twin Lamps, Talos Cult, Sixth House and vampire clans as secrets the NPC denies, unless the player is a fellow member in good standing (`factionModes` in `generated.lua`). The record's hidden flag only keeps a faction off the player's stats menu, so it no longer decides: Skaal is shown, other hidden factions (mod bookkeeping) are left out.
 
 Phases 2.5 and 3.5 come from [DISTRIBUTION.md](DISTRIBUTION.md), which covers bundling llama-server and the launcher AI tab.
@@ -108,7 +109,8 @@ The player talks to any NPC in their own words from the vanilla dialogue window.
 
 **Mod** (built-in: `files/data/scripts/llm/`, registered in `builtin.omwscripts`; settings page "AI Dialogue"):
 - **`player.lua`** ties it together. It keeps a per-NPC history, saved with the game: the last 20 exchanges for each of the 30 most recent NPCs. Vanilla greetings and clicked topics become context. `I.LLMDialogue.lastPrompt()` shows the last prompt sent.
-- **`cards.lua`** loads SillyTavern V2 cards from `llm/cards/<record id>.json`. Every other NPC gets a card built from game data by **`generated.lua`**.
+- **`cards.lua`** loads SillyTavern V1/V2 cards from `llm/cards/<record id>.json` in any data folder, looked up from the NPC being talked to (e.g. `llm/cards/caius cosades.json`); a mod adds or overrides a card by shipping that file. **`generated.lua`** builds the card the prompt uses: the game's facts always come from the record (name, sex, race, class, place, factions and ranks with secret ones kept secret, services), and a hand-written card only adds what the game can't know (background, personality, speech, secrets, relationships). Every field a card leaves out is filled from game data: race and class descriptions for the background, race flavour for the personality, the current place for the scenario. The card's own name is ignored. `files/data/CMakeLists.txt` picks up every file in `llm/cards/` and `llm/lore/`.
+- **Context is not stored in cards.** Cards are read-only. What an NPC remembers is per save game, in `player.lua`'s `histories`, keyed by the NPC's object id: the vanilla greeting, the turns (the last 20 are saved), events such as items changing hands (the last 5), and the rolling summary (`memory.lua`). The 30 most recently talked-to NPCs are kept in the save. Shared world knowledge goes in the lorebook (`llm/lore/*.json`), not in cards.
 - **`prompt.lua`** + **`templates.lua`** build the prompt from an instruct template, with SillyTavern's samplers and stop strings.
 - **`scene.lua`** builds the `[Scene]` note: place, time, weather, both characters, nearby people, doors and things. It is capped, in words, and rebuilt for every request.
 - **`knowledge.lua`** builds a lorebook from vanilla dialogue. When a topic is mentioned, the NPC's vanilla answer is added, using the first line whose filters and conditions pass. Lines gated on script variables or death counts are skipped.

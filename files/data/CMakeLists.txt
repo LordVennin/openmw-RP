@@ -152,8 +152,6 @@ set(BUILTIN_DATA_FILES
     scripts/llm/settings.lua
     scripts/llm/templates.lua
     l10n/LLMDialogue/en.yaml
-    llm/cards/fargoth.json
-    llm/lore/vvardenfell_basics.json
 
     builtin.omwscripts
 
@@ -298,6 +296,12 @@ set(BUILTIN_DATA_FILES
     mygui/OpenMWResourcePlugin.xml
     mygui/skins.xml
 )
+
+# Character cards and lorebooks: every file in their folders, so adding one needs no change here
+file(GLOB LLM_CONTENT_FILES RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/llm/cards/*.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/llm/lore/*.json")
+list(APPEND BUILTIN_DATA_FILES ${LLM_CONTENT_FILES})
 
 foreach (f ${BUILTIN_DATA_FILES})
     copy_resource_file("${CMAKE_CURRENT_SOURCE_DIR}/${f}" "${OPENMW_RESOURCES_ROOT}" "resources/vfs/${f}")
