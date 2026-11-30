@@ -54,7 +54,7 @@ namespace MWLua
 
         // The Lua state comes in as sol::this_state: a captured sol::state_view would hold a registry reference that is
         // released while Lua closes at exit, which crashes
-        api["request"] = [context](sol::this_state lua, std::string body, const sol::table& callback,
+        api["request"] = [context](sol::this_state state, std::string body, const sol::table& callback,
                              const sol::optional<sol::table>& options) -> std::tuple<sol::object, sol::object> {
             double timeout = sDefaultTimeoutSeconds;
             LlmClient::Endpoint endpoint = LlmClient::Endpoint::ChatCompletions;
@@ -73,14 +73,14 @@ namespace MWLua
             std::optional<int> id = context.mLuaManager->llmClient().request(endpoint, std::move(body),
                 LuaUtil::Callback::fromLua(callback), std::chrono::seconds(static_cast<int>(timeout)), std::move(onChunk));
             if (!id.has_value())
-                return { sol::nil, sol::make_object(lua, "too many pending requests") };
-            return { sol::make_object(lua, *id), sol::nil };
+                return { sol::nil, sol::make_object(state, "too many pending requests") };
+            return { sol::make_object(state, *id), sol::nil };
         };
 
         api["cancel"] = [context](int id) { return context.mLuaManager->llmClient().cancel(id); };
 
-        api["serverStatus"] = [context](sol::this_state lua) {
-            sol::table result(lua, sol::create);
+        api["serverStatus"] = [context](sol::this_state state) {
+            sol::table result(state, sol::create);
             const LlmServer* server = context.mLuaManager->llmServer();
             if (server == nullptr)
             {
@@ -108,8 +108,8 @@ namespace MWLua
         };
 
         // Seconds to wait for a reply ([LLM] reply timeout) and for a check ([LLM] check timeout)
-        api["timeouts"] = [](sol::this_state lua) {
-            sol::table result(lua, sol::create);
+        api["timeouts"] = [](sol::this_state state) {
+            sol::table result(state, sol::create);
             result["reply"] = Settings::llm().mReplyTimeout.get();
             result["check"] = Settings::llm().mCheckTimeout.get();
             return result;
@@ -238,7 +238,7 @@ namespace MWLua
 
         // Which of a list of topic ids the NPC in the open dialogue has an answer for (vanilla's actor-known topics):
         // returns a set, { [topicId] = true }
-        api["actorKnowsTopics"] = [](sol::this_state lua, const sol::table& topicIds) {
+        api["actorKnowsTopics"] = [](sol::this_state state, const sol::table& topicIds) {
             std::vector<std::string> ids;
             std::vector<ESM::RefId> refIds;
             for (std::size_t i = 1; i <= topicIds.size(); ++i)
@@ -247,7 +247,7 @@ namespace MWLua
                 refIds.push_back(ESM::RefId::deserializeText(ids.back()));
             }
             const std::vector<bool> known = MWBase::Environment::get().getDialogueManager()->actorKnowsTopics(refIds);
-            sol::table result(lua, sol::create);
+            sol::table result(state, sol::create);
             for (std::size_t i = 0; i < ids.size(); ++i)
                 if (known[i])
                     result[ids[i]] = true;
