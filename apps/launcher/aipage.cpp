@@ -57,6 +57,7 @@ Launcher::AiPage::AiPage(const Files::ConfigurationManager& cfg, QWidget* parent
     downloadProgressBar->setVisible(false);
     cancelDownloadButton->setVisible(false);
     testOutput->setVisible(false);
+    connectionOutput->setVisible(false);
     mTestTimer.setInterval(500);
 
     for (int size : sContextSizes)
@@ -69,6 +70,7 @@ Launcher::AiPage::AiPage(const Files::ConfigurationManager& cfg, QWidget* parent
     connect(downloadButton, &QPushButton::clicked, this, &AiPage::startDownload);
     connect(cancelDownloadButton, &QPushButton::clicked, this, &AiPage::cancelDownload);
     connect(testButton, &QPushButton::clicked, this, &AiPage::startTest);
+    connect(testConnectionButton, &QPushButton::clicked, this, &AiPage::testConnection);
     connect(&mTestTimer, &QTimer::timeout, this, &AiPage::pollTestServer);
     connect(deviceComboBox, qOverload<int>(&QComboBox::currentIndexChanged), this, &AiPage::updateCatalogue);
     connect(deviceComboBox, qOverload<int>(&QComboBox::currentIndexChanged), this, &AiPage::updateMemoryEstimate);
@@ -89,6 +91,11 @@ Launcher::AiPage::~AiPage()
         mDownloadReply->abort();
     }
     stopTest({});
+    if (mConnectionReply)
+    {
+        mConnectionReply->disconnect(this);
+        mConnectionReply->abort();
+    }
     if (mDevicesProcess != nullptr)
         mDevicesProcess->kill();
 }
@@ -101,6 +108,10 @@ bool Launcher::AiPage::loadSettings()
     vramReserveSpinBox->setValue(llm.mVramReserveMiB / 1024.0);
     portSpinBox->setValue(llm.mPort);
     extraArgumentsLineEdit->setText(QString::fromStdString(llm.mExtraArguments));
+    serverUrlLineEdit->setText(QString::fromStdString(llm.mServerUrl));
+    apiKeyLineEdit->setText(QString::fromStdString(llm.mApiKey));
+    replyTimeoutSpinBox->setValue(llm.mReplyTimeout);
+    checkTimeoutSpinBox->setValue(llm.mCheckTimeout);
 
     const int contextSize = llm.mContextSize;
     int contextIndex = contextSizeComboBox->findData(contextSize);
@@ -128,6 +139,10 @@ void Launcher::AiPage::saveSettings()
     llm.mVramReserveMiB.set(static_cast<int>(vramReserveSpinBox->value() * 1024));
     llm.mPort.set(portSpinBox->value());
     llm.mExtraArguments.set(extraArgumentsLineEdit->text().trimmed().toStdString());
+    llm.mServerUrl.set(serverUrlLineEdit->text().trimmed().toStdString());
+    llm.mApiKey.set(apiKeyLineEdit->text().trimmed().toStdString());
+    llm.mReplyTimeout.set(replyTimeoutSpinBox->value());
+    llm.mCheckTimeout.set(checkTimeoutSpinBox->value());
 }
 
 QString Launcher::AiPage::modelsDirectory() const
@@ -746,4 +761,125 @@ void Launcher::AiPage::stopTest(const QString& status)
         testStatusLabel->setText(status);
         testButton->setText(tr("Test"));
     }
+}
+
+std::optional<LLM::ServerAddress> Launcher::AiPage::enteredServer()
+{
+    const QString url = serverUrlLineEdit->text().trimmed();
+    if (url.isEmpty())
+    {
+        connectionStatusLabel->setText(tr("Enter the address of the server first."));
+        return std::nullopt;
+    }
+    std::optional<LLM::ServerAddress> address = LLM::parseServerUrl(url.toStdString());
+    if (!address.has_value())
+    {
+        connectionStatusLabel->setText(tr("%1 is not a valid address. Use one like http://192.168.1.50:8080.").arg(url));
+        return std::nullopt;
+    }
+    // The game's HTTP client is built without OpenSSL
+    if (address->mScheme == "https")
+    {
+        connectionStatusLabel->setText(tr("The game can't use https:// addresses yet. Use http://."));
+        return std::nullopt;
+    }
+    address->mApiKey = apiKeyLineEdit->text().trimmed().toStdString();
+    return address;
+}
+
+QNetworkRequest Launcher::AiPage::serverRequest(const LLM::ServerAddress& address, const char* path, int timeoutMs) const
+{
+    QNetworkRequest request(QUrl(QString::fromStdString(address.origin() + address.mBasePath + path)));
+    if (!address.mApiKey.empty())
+        request.setRawHeader("Authorization", QByteArray("Bearer ") + QByteArray::fromStdString(address.mApiKey));
+    request.setTransferTimeout(timeoutMs);
+    return request;
+}
+
+void Launcher::AiPage::testConnection()
+{
+    if (mConnectionReply)
+    {
+        mConnectionReply->disconnect(this);
+        mConnectionReply->abort();
+        mConnectionReply->deleteLater();
+        finishConnectionTest(tr("Test stopped."));
+        return;
+    }
+    connectionOutput->clear();
+    connectionOutput->setVisible(false);
+    const std::optional<LLM::ServerAddress> address = enteredServer();
+    if (!address.has_value())
+        return;
+
+    const QString origin = QString::fromStdString(address->origin() + address->mBasePath);
+    testConnectionButton->setText(tr("Stop"));
+    connectionStatusLabel->setText(tr("Connecting to %1…").arg(origin));
+    mConnectionReply = mNetwork->get(serverRequest(*address, "/props", 10000));
+    QNetworkReply* reply = mConnectionReply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, address = *address, origin] {
+        reply->deleteLater();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status == 401 || status == 403)
+        {
+            finishConnectionTest(address.mApiKey.empty() ? tr("The server needs an API key.")
+                                                          : tr("The server refused the API key."));
+            return;
+        }
+        if (status == 503)
+        {
+            finishConnectionTest(tr("The server at %1 is still loading its model. Try again in a moment.").arg(origin));
+            return;
+        }
+        if (reply->error() != QNetworkReply::NoError)
+        {
+            finishConnectionTest(tr("No answer from %1: %2").arg(origin, reply->errorString()));
+            return;
+        }
+        const QJsonObject props = QJsonDocument::fromJson(reply->readAll()).object();
+        const int contextSize = props.value("default_generation_settings").toObject().value("n_ctx").toInt(
+            props.value("n_ctx").toInt());
+        const QString model = QFileInfo(props.value("model_path").toString()).fileName();
+        sendConnectionPrompt(address, model, contextSize);
+    });
+}
+
+void Launcher::AiPage::sendConnectionPrompt(const LLM::ServerAddress& address, const QString& model, int contextSize)
+{
+    connectionStatusLabel->setText(
+        tr("Connected to %1. Asking for a reply…").arg(model.isEmpty() ? tr("the server") : model));
+    QJsonObject body;
+    body["prompt"] = QStringLiteral(
+        "A Dunmer trader in Balmora greets a traveller who has just arrived. In one short sentence, the trader "
+        "says:");
+    body["n_predict"] = sTestReplyTokens;
+    body["temperature"] = 0.7;
+    QNetworkRequest request = serverRequest(address, "/completion", replyTimeoutSpinBox->value() * 1000);
+    request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+    mConnectionReply = mNetwork->post(request, QJsonDocument(body).toJson(QJsonDocument::Compact));
+    QNetworkReply* reply = mConnectionReply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, model, contextSize] {
+        reply->deleteLater();
+        if (reply->error() != QNetworkReply::NoError)
+        {
+            finishConnectionTest(tr("The server did not reply: %1").arg(reply->errorString()));
+            return;
+        }
+        const QJsonObject result = QJsonDocument::fromJson(reply->readAll()).object();
+        const double tokensPerSecond = result.value("timings").toObject().value("predicted_per_second").toDouble();
+        connectionOutput->setPlainText(result.value("content").toString().trimmed());
+        connectionOutput->setVisible(true);
+        QString status = tr("Works. Replies at %1 tokens per second.").arg(QString::number(tokensPerSecond, 'f', 0));
+        if (!model.isEmpty())
+            status = tr("Works: %1, context %2 tokens, replies at %3 tokens per second.")
+                         .arg(model, QString::number(contextSize), QString::number(tokensPerSecond, 'f', 0));
+        finishConnectionTest(status);
+    });
+}
+
+void Launcher::AiPage::finishConnectionTest(const QString& status)
+{
+    mConnectionReply = nullptr;
+    testConnectionButton->setText(tr("Test"));
+    connectionStatusLabel->setText(status);
 }

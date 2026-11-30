@@ -11,8 +11,11 @@
 
 #include "ui_aipage.h"
 
+#include <optional>
+
 class QNetworkAccessManager;
 class QNetworkReply;
+class QNetworkRequest;
 
 namespace Files
 {
@@ -22,7 +25,7 @@ namespace Files
 namespace Launcher
 {
     // Sets up AI dialogue: the device the model runs on, downloading a model, the [LLM] server settings,
-    // and a test run of the bundled llama-server.
+    // a test run of the bundled llama-server, and a server on another computer.
     class AiPage : public QWidget, private Ui::AiPage
     {
         Q_OBJECT
@@ -41,6 +44,7 @@ namespace Launcher
         void startDownload();
         void cancelDownload();
         void startTest();
+        void testConnection();
         void updateMemoryEstimate();
         void openModelsFolder();
         void changeModelsFolder();
@@ -77,6 +81,12 @@ namespace Launcher
         void sendTestPrompt();
         void stopTest(const QString& status);
 
+        // Server tab: the address typed in, or nullopt (with the reason in the status label) if it can't be used
+        std::optional<LLM::ServerAddress> enteredServer();
+        QNetworkRequest serverRequest(const LLM::ServerAddress& address, const char* path, int timeoutMs) const;
+        void sendConnectionPrompt(const LLM::ServerAddress& address, const QString& model, int contextSize);
+        void finishConnectionTest(const QString& status);
+
         const Files::ConfigurationManager& mCfgMgr;
         std::vector<CatalogueEntry> mCatalogue;
         std::vector<LLM::Device> mDevices;
@@ -103,6 +113,9 @@ namespace Launcher
         int mTestPort = 0;
         bool mTestPromptSent = false;
         QString mTestLog;
+
+        // Connection test of the Server tab
+        QPointer<QNetworkReply> mConnectionReply;
     };
 }
 

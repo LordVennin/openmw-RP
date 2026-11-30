@@ -36,8 +36,6 @@ local advancedSettings = storage.playerSection('SettingsLLMDialogueAdvanced')
 local SAVE_VERSION = 1
 local MAX_SAVED_NPCS = 30
 local MAX_SAVED_TURNS = 20
-local REQUEST_TIMEOUT = 120
-local ACTION_TIMEOUT = 60
 local MAX_SAVED_EVENTS = 5
 
 -- npc id -> { greeting = string, turns = list of { role, text }, events = list of strings, lastUsed = game time }
@@ -86,10 +84,15 @@ local function isEnabled()
 end
 
 -- Why the AI server can't take requests yet, as a hint for the text box, or nil if it can
-local serverHints = { starting = 'serverLoading', noModel = 'serverNoModel', failed = 'serverFailed' }
+local serverHints = { starting = 'serverLoading', noModel = 'serverNoModel', failed = 'serverFailed',
+    unreachable = 'serverUnreachable' }
 local function serverHint()
-    local key = serverHints[llm.serverStatus().state]
-    return key and l10n(key)
+    local status = llm.serverStatus()
+    local key = serverHints[status.state]
+    if key == 'serverFailed' and status.address then
+        key = 'serverRemoteFailed'
+    end
+    return key and l10n(key, { address = status.address or '', error = status.error or '' })
 end
 -- Whether the text box is waiting for the server, so onFrame enables it once the server is ready
 local waitingForServer = false
@@ -435,7 +438,7 @@ end
 
 local function sendClassification(turn, body, schemaText, stage, callback)
     local id = llm.request(check.encodeRequest(json, body, schemaText), async:callback(guarded(stage .. ' check', callback)),
-        { endpoint = 'completion', timeout = ACTION_TIMEOUT })
+        { endpoint = 'completion', timeout = llm.timeouts().check })
     if not id then
         return false
     end
@@ -769,7 +772,7 @@ startReply = function(turn)
     if card then
         card = cards.substitute(card, npcName, userName)
     else
-        card = generated.build(npc, history.greeting)
+        card = generated.build(npc, history.greeting, self.object)
     end
     card.firstMes = history.greeting or card.firstMes
     card = generated.fit(card, limits.cardTokens)
@@ -861,7 +864,7 @@ startReply = function(turn)
     body.temperature = generalSettings:get('temperature') or body.temperature
 
     local id
-    local options = { endpoint = 'completion', timeout = REQUEST_TIMEOUT }
+    local options = { endpoint = 'completion', timeout = llm.timeouts().reply }
     turn.streamed, turn.shown, turn.shownAt = nil, nil, nil
     if generalSettings:get('streamReplies') then
         body.stream = true
@@ -960,7 +963,7 @@ local function startSummary(npc)
         if not ok then
             print('LLM memory: ' .. tostring(err))
         end
-    end), { endpoint = 'completion', timeout = REQUEST_TIMEOUT })
+    end), { endpoint = 'completion', timeout = llm.timeouts().reply })
     if id then
         summarizing[npc.id] = true
     end

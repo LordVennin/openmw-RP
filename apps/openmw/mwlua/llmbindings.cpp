@@ -97,6 +97,21 @@ namespace MWLua
                 result["device"] = std::move(status.mDevice);
             if (!status.mError.empty())
                 result["error"] = std::move(status.mError);
+            // The remote server, for hints; as written in the setting if it could not be parsed
+            const std::string& url = Settings::llm().mServerUrl;
+            if (url.find_first_not_of(" \t") != std::string::npos)
+            {
+                const LLM::ServerAddress address = server->address();
+                result["address"] = address.mHost != "127.0.0.1" ? address.origin() + address.mBasePath : url;
+            }
+            return result;
+        };
+
+        // Seconds to wait for a reply ([LLM] reply timeout) and for a check ([LLM] check timeout)
+        api["timeouts"] = [](sol::this_state lua) {
+            sol::table result(lua, sol::create);
+            result["reply"] = Settings::llm().mReplyTimeout.get();
+            result["check"] = Settings::llm().mCheckTimeout.get();
             return result;
         };
 

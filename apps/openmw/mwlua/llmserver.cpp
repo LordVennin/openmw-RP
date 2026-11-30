@@ -12,12 +12,6 @@
 #include <stdexcept>
 #include <utility>
 
-#include <httplib.h>
-#ifdef __APPLE__
-// macOS headers pulled in by httplib define nil, which breaks sol::nil
-#undef nil
-#endif
-
 #include <components/debug/debuglog.hpp>
 #include <components/files/conversion.hpp>
 #include <components/llm/server.hpp>
@@ -38,11 +32,15 @@
 #endif
 #endif
 
+#include "llmhttp.hpp"
+
 namespace MWLua
 {
     namespace
     {
         constexpr const char* sHost = "127.0.0.1";
+        constexpr auto sRemoteRetryInterval = std::chrono::seconds(3);
+        constexpr auto sRemoteWatchInterval = std::chrono::seconds(10);
         constexpr int sPortsToTry = 100;
         constexpr auto sPollInterval = std::chrono::milliseconds(250);
         constexpr auto sWatchInterval = std::chrono::seconds(1);
@@ -57,12 +55,18 @@ namespace MWLua
             Ready,
         };
 
-        Health checkHealth(int port)
+        // How long to wait for a server to accept a connection: a server on this computer answers at once
+        std::chrono::milliseconds connectTimeout(const LLM::ServerAddress& address)
         {
-            httplib::Client client(sHost, port);
-            client.set_connection_timeout(0, 500'000);
-            client.set_read_timeout(2, 0);
-            httplib::Result response = client.Get("/health");
+            return std::chrono::milliseconds(address.mHost == sHost ? 500 : 3000);
+        }
+
+        Health checkHealth(const LLM::ServerAddress& address)
+        {
+            const auto client = makeLlmClient(address);
+            client->set_connection_timeout(connectTimeout(address));
+            client->set_read_timeout(std::chrono::seconds(5));
+            httplib::Result response = client->Get(llmPath(address, "/health"));
             if (!response)
                 return Health::None;
             if (response->status == 200)
@@ -74,18 +78,21 @@ namespace MWLua
 
         struct Props
         {
+            int mStatus = 0; // HTTP status, 0 if nothing answered
             std::optional<int> mContextSize;
             std::string mModel; // file name
         };
 
         // The context size and model the server runs with, from /props
-        Props fetchProps(int port)
+        Props fetchProps(const LLM::ServerAddress& address)
         {
             Props props;
-            httplib::Client client(sHost, port);
-            client.set_connection_timeout(0, 500'000);
-            client.set_read_timeout(2, 0);
-            httplib::Result response = client.Get("/props");
+            const auto client = makeLlmClient(address);
+            client->set_connection_timeout(connectTimeout(address));
+            client->set_read_timeout(std::chrono::seconds(5));
+            httplib::Result response = client->Get(llmPath(address, "/props"));
+            if (response)
+                props.mStatus = response->status;
             if (!response || response->status != 200)
                 return props;
             static const std::regex nCtx(R"("n_ctx"\s*:\s*(\d+))");
@@ -370,7 +377,7 @@ namespace MWLua
 
     LlmServer::LlmServer(Paths paths)
         : mPaths(std::move(paths))
-        , mPort(Settings::llm().mPort)
+        , mAddress(LLM::localServer(Settings::llm().mPort))
     {
         mStatus.mContextSize = Settings::llm().mContextSize;
         mThread = std::jthread([this](std::stop_token stopToken) { run(stopToken); });
@@ -394,6 +401,12 @@ namespace MWLua
         return mStatus;
     }
 
+    LLM::ServerAddress LlmServer::address() const
+    {
+        std::lock_guard lock(mMutex);
+        return mAddress;
+    }
+
     std::string_view LlmServer::stateName(State state)
     {
         switch (state)
@@ -406,6 +419,8 @@ namespace MWLua
                 return "ready";
             case State::External:
                 return "external";
+            case State::Unreachable:
+                return "unreachable";
             case State::NoModel:
                 return "noModel";
             case State::Failed:
@@ -436,15 +451,29 @@ namespace MWLua
     {
         try
         {
-            const int configuredPort = Settings::llm().mPort;
-            if (checkHealth(configuredPort) != Health::None)
+            if (std::optional<LLM::ServerAddress> remote = LLM::remoteServerFromSettings())
             {
-                Log(Debug::Info) << "LLM server: using the server already running on port " << configuredPort;
+                {
+                    std::lock_guard lock(mMutex);
+                    mAddress = *remote;
+                }
+                if (std::optional<std::string> error = unsupportedAddress(*remote))
+                {
+                    setStatus(State::Failed, *error);
+                    return;
+                }
+                watchRemote(stopToken, *remote);
+                return;
+            }
+            const LLM::ServerAddress configured = address();
+            if (checkHealth(configured) != Health::None)
+            {
+                Log(Debug::Info) << "LLM server: using the server already running on port " << configured.mPort;
                 setStatus(State::External);
-                while (checkHealth(configuredPort) == Health::Loading)
+                while (checkHealth(configured) == Health::Loading)
                     if (!sleep(stopToken, sPollInterval))
                         return;
-                const Props props = fetchProps(configuredPort);
+                const Props props = fetchProps(configured);
                 std::lock_guard lock(mMutex);
                 if (props.mContextSize.has_value())
                     mStatus.mContextSize = *props.mContextSize;
@@ -521,6 +550,7 @@ namespace MWLua
             return false;
         }
         const LLM::ServerOptions options = LLM::optionsFromSettings(*model, device, *port);
+        const LLM::ServerAddress bundled = LLM::localServer(*port);
         const int contextSize = options.mContextSize;
 
         const std::string modelName = Files::pathToUnicodeString(model->filename());
@@ -530,7 +560,10 @@ namespace MWLua
             mStatus.mDevice = device;
             mStatus.mContextSize = contextSize;
         }
-        mPort = *port;
+        {
+            std::lock_guard lock(mMutex);
+            mAddress = bundled;
+        }
         setStatus(State::Starting);
         Log(Debug::Info) << "Starting llama-server on port " << *port << " with " << modelName << " on " << device
                          << ", context " << contextSize;
@@ -549,7 +582,7 @@ namespace MWLua
                         + "), see llama-server.log");
                 return false;
             }
-            if (checkHealth(*port) == Health::Ready)
+            if (checkHealth(bundled) == Health::Ready)
                 break;
             if (std::chrono::steady_clock::now() > deadline)
             {
@@ -557,12 +590,58 @@ namespace MWLua
                 return false;
             }
         }
-        if (std::optional<int> reported = fetchProps(*port).mContextSize)
+        if (std::optional<int> reported = fetchProps(bundled).mContextSize)
         {
             std::lock_guard lock(mMutex);
             mStatus.mContextSize = *reported;
         }
         setStatus(State::Ready);
         return true;
+    }
+
+    void LlmServer::watchRemote(std::stop_token stopToken, const LLM::ServerAddress& address)
+    {
+        Log(Debug::Info) << "LLM server: using the server at " << address.origin() << address.mBasePath;
+        std::optional<State> state;
+        while (true)
+        {
+            State next = State::Unreachable;
+            std::string error;
+            switch (checkHealth(address))
+            {
+                case Health::Ready:
+                    next = State::External;
+                    break;
+                case Health::Loading:
+                    next = State::Starting;
+                    break;
+                case Health::None:
+                    error = "no answer from " + address.origin() + address.mBasePath;
+                    break;
+            }
+            if (next == State::External && state != State::External)
+            {
+                // Newly reachable: what it runs may have changed since it was last seen
+                const Props props = fetchProps(address);
+                if (props.mStatus == 401 || props.mStatus == 403)
+                {
+                    next = State::Failed;
+                    error = "the server at " + address.origin() + " refused the [LLM] api key";
+                }
+                else
+                {
+                    std::lock_guard lock(mMutex);
+                    mStatus.mContextSize = props.mContextSize.value_or(Settings::llm().mContextSize);
+                    mStatus.mModel = props.mModel;
+                }
+            }
+            if (next != state)
+            {
+                setStatus(next, std::move(error));
+                state = next;
+            }
+            if (!sleep(stopToken, next == State::External ? sRemoteWatchInterval : sRemoteRetryInterval))
+                return;
+        }
     }
 }

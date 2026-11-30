@@ -206,4 +206,101 @@ namespace LLM
             arguments.push_back(std::move(argument));
         return arguments;
     }
+
+    std::string ServerAddress::origin() const
+    {
+        const bool ipv6 = mHost.find(':') != std::string::npos;
+        return mScheme + "://" + (ipv6 ? "[" + mHost + "]" : mHost) + ":" + std::to_string(mPort);
+    }
+
+    std::optional<ServerAddress> parseServerUrl(std::string_view url)
+    {
+        while (!url.empty() && std::isspace(static_cast<unsigned char>(url.front())))
+            url.remove_prefix(1);
+        while (!url.empty() && std::isspace(static_cast<unsigned char>(url.back())))
+            url.remove_suffix(1);
+
+        ServerAddress address;
+        address.mPort = 80;
+        const std::size_t schemeEnd = url.find("://");
+        if (schemeEnd != std::string_view::npos)
+        {
+            std::string scheme(url.substr(0, schemeEnd));
+            std::transform(scheme.begin(), scheme.end(), scheme.begin(),
+                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            if (scheme == "https")
+                address.mPort = 443;
+            else if (scheme != "http")
+                return std::nullopt;
+            address.mScheme = std::move(scheme);
+            url.remove_prefix(schemeEnd + 3);
+        }
+
+        const std::size_t pathStart = url.find('/');
+        std::string_view authority = url.substr(0, pathStart);
+        std::string_view path = pathStart == std::string_view::npos ? std::string_view() : url.substr(pathStart);
+        while (!path.empty() && path.back() == '/')
+            path.remove_suffix(1);
+        if (path.find_first_of("?#") != std::string_view::npos || authority.find('@') != std::string_view::npos)
+            return std::nullopt;
+
+        std::string_view portText;
+        if (authority.starts_with('['))
+        {
+            // An IPv6 address: [::1]:8080
+            const std::size_t close = authority.find(']');
+            if (close == std::string_view::npos)
+                return std::nullopt;
+            address.mHost = std::string(authority.substr(1, close - 1));
+            std::string_view rest = authority.substr(close + 1);
+            if (!rest.empty())
+            {
+                if (rest.front() != ':')
+                    return std::nullopt;
+                portText = rest.substr(1);
+            }
+        }
+        else
+        {
+            const std::size_t colon = authority.find(':');
+            address.mHost = std::string(authority.substr(0, colon));
+            if (colon != std::string_view::npos)
+                portText = authority.substr(colon + 1);
+            if (address.mHost.find_first_of(" \t") != std::string::npos)
+                return std::nullopt;
+        }
+        if (address.mHost.empty())
+            return std::nullopt;
+        if (!portText.empty() || authority.ends_with(':'))
+        {
+            if (portText.empty() || portText.size() > 5
+                || !std::all_of(portText.begin(), portText.end(), [](unsigned char c) { return std::isdigit(c); }))
+                return std::nullopt;
+            address.mPort = std::stoi(std::string(portText));
+            if (address.mPort < 1 || address.mPort > 65535)
+                return std::nullopt;
+        }
+        address.mBasePath = std::string(path);
+        return address;
+    }
+
+    ServerAddress localServer(int port)
+    {
+        ServerAddress address;
+        address.mPort = port;
+        address.mApiKey = Settings::llm().mApiKey;
+        return address;
+    }
+
+    std::optional<ServerAddress> remoteServerFromSettings()
+    {
+        const std::string& url = Settings::llm().mServerUrl;
+        if (url.find_first_not_of(" \t") == std::string::npos)
+            return std::nullopt;
+        std::optional<ServerAddress> address = parseServerUrl(url);
+        if (!address.has_value())
+            throw std::runtime_error("[LLM] server url is not a valid address: " + url);
+        address->mApiKey = Settings::llm().mApiKey;
+        return address;
+    }
 }

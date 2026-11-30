@@ -3,14 +3,9 @@
 #include <stdexcept>
 #include <utility>
 
-#include <httplib.h>
-#ifdef __APPLE__
-// macOS headers pulled in by httplib define nil, which breaks sol::nil
-#undef nil
-#endif
-
 #include <components/settings/values.hpp>
 
+#include "llmhttp.hpp"
 #include "llmserver.hpp"
 #include "luamanagerimp.hpp"
 
@@ -18,8 +13,9 @@ namespace MWLua
 {
     namespace
     {
-        constexpr const char* sHost = "127.0.0.1";
-        constexpr time_t sConnectionTimeoutSeconds = 2;
+        // A server on this computer accepts at once; one on the network or the internet may take a moment
+        constexpr time_t sLocalConnectionTimeoutSeconds = 2;
+        constexpr time_t sRemoteConnectionTimeoutSeconds = 10;
 
         const char* getPath(LlmClient::Endpoint endpoint)
         {
@@ -59,8 +55,9 @@ namespace MWLua
             if (mPending.size() >= sMaxPending)
                 return std::nullopt;
             id = mNextId++;
-            const int port = mServer != nullptr ? mServer->port() : Settings::llm().mPort.get();
-            mPending.push_back(Job{ id, port, endpoint, std::move(body), timeout, onChunk.has_value() });
+            LLM::ServerAddress address
+                = mServer != nullptr ? mServer->address() : LLM::localServer(Settings::llm().mPort.get());
+            mPending.push_back(Job{ id, std::move(address), endpoint, std::move(body), timeout, onChunk.has_value() });
         }
         mCallbacks.emplace(id, std::move(callback));
         if (onChunk.has_value())
@@ -188,13 +185,21 @@ namespace MWLua
             Job job = std::move(mPending.front());
             mPending.pop_front();
 
-            httplib::Client client(sHost, job.mPort);
-            client.set_connection_timeout(sConnectionTimeoutSeconds);
-            client.set_read_timeout(job.mTimeout.count());
-            client.set_write_timeout(job.mTimeout.count());
+            if (std::optional<std::string> error = unsupportedAddress(job.mAddress))
+            {
+                mFinished.push_back(Result{ job.mId, 0, {}, std::move(*error) });
+                continue;
+            }
+
+            const std::unique_ptr<httplib::Client> client = makeLlmClient(job.mAddress);
+            client->set_connection_timeout(job.mAddress.mHost == "127.0.0.1" ? sLocalConnectionTimeoutSeconds
+                                                                             : sRemoteConnectionTimeoutSeconds);
+            client->set_read_timeout(job.mTimeout.count());
+            client->set_write_timeout(job.mTimeout.count());
+            const std::string path = llmPath(job.mAddress, getPath(job.mEndpoint));
 
             mRunningId = job.mId;
-            mRunningClient = &client;
+            mRunningClient = client.get();
             mRunningCancelled = false;
             lock.unlock();
 
@@ -204,8 +209,8 @@ namespace MWLua
             std::string lastEvent;
             if (job.mStream)
             {
-                response = client.Post(
-                    getPath(job.mEndpoint), httplib::Headers{}, job.mBody, "application/json",
+                response = client->Post(
+                    path, httplib::Headers{}, job.mBody, "application/json",
                     [&](const char* data, std::size_t length) {
                         buffer.append(data, length);
                         takeEvents(job.mId, buffer, lastEvent);
@@ -215,7 +220,7 @@ namespace MWLua
             }
             else
             {
-                response = client.Post(getPath(job.mEndpoint), job.mBody, "application/json",
+                response = client->Post(path, job.mBody, "application/json",
                     [this](std::size_t /*current*/, std::size_t /*total*/) { return !mRunningCancelled; });
             }
 

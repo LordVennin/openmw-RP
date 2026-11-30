@@ -1,8 +1,8 @@
 LLM Settings
 ############
 
-Settings of the local LLM server used by the openmw.llm package for AI dialogue.
-Requests are only ever sent to 127.0.0.1.
+Settings of the LLM server used by the openmw.llm package for AI dialogue.
+Requests go to a server on this computer (127.0.0.1), or to :ref:`server url` when it is set.
 
 .. omw-setting::
    :title: server autostart
@@ -88,3 +88,42 @@ Requests are only ever sent to 127.0.0.1.
    :default: ""
 
    Extra command line arguments for the bundled llama-server, separated by spaces.
+
+.. omw-setting::
+   :title: server url
+   :type: string
+   :default: ""
+
+   Address of a llama-server on another computer, such as ``http://192.168.1.50:8080``.
+   A path after the address is put before every request path, for a server behind a reverse proxy.
+   When set, the bundled server is not started and the settings above for it are ignored;
+   the game watches the server and waits for it while it does not answer.
+   The server must be started with ``--host 0.0.0.0`` (or the computer's address) to accept connections
+   from the network. Only ``http://`` addresses are supported.
+   Empty uses a server on this computer.
+
+.. omw-setting::
+   :title: api key
+   :type: string
+   :default: ""
+
+   Key for a server started with ``--api-key``, sent as ``Authorization: Bearer <key>`` with every request.
+   Empty sends none.
+
+.. omw-setting::
+   :title: reply timeout
+   :type: int
+   :range: 10 to 600
+   :default: 120
+
+   Seconds to wait for an NPC's reply, and for memory summaries, before giving up.
+   Raise it for large or remote models.
+
+.. omw-setting::
+   :title: check timeout
+   :type: int
+   :range: 5 to 600
+   :default: 60
+
+   Seconds to wait for each of the short checks made before and after a reply
+   (handing over items, persuasion, services).

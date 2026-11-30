@@ -65,6 +65,31 @@ namespace LLM
 
     // The llama-server command line, without the executable
     std::vector<std::string> serverArguments(const ServerOptions& options);
+
+    // Where requests go: a server on this computer (the bundled one, or one on the [LLM] port), or the [LLM] server
+    // url
+    struct ServerAddress
+    {
+        std::string mScheme = "http";
+        std::string mHost = "127.0.0.1";
+        int mPort = 8080;
+        std::string mBasePath; // put before every request path, without a trailing slash: "" or e.g. "/llama"
+        std::string mApiKey; // sent as "Authorization: Bearer <key>" when not empty
+
+        // "http://host:port"
+        std::string origin() const;
+    };
+
+    // Parses "[http://|https://]host[:port][/path]". Without a scheme, http is assumed; without a port, 80 or 443.
+    // Returns nullopt if it is malformed.
+    std::optional<ServerAddress> parseServerUrl(std::string_view url);
+
+    // A server on this computer at `port`, with the [LLM] api key
+    ServerAddress localServer(int port);
+
+    // The [LLM] server url with the api key, or nullopt when the setting is empty (a server on this computer is
+    // used). Throws std::runtime_error if the url is malformed.
+    std::optional<ServerAddress> remoteServerFromSettings();
 }
 
 #endif

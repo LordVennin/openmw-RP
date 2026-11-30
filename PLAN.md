@@ -237,7 +237,7 @@ The Windows build compiles and passes OpenMW's tests in CI (GitHub Actions), wit
 
 ## Phase 3.5: the launcher's AI Dialogue tab
 
-`apps/launcher/aipage.cpp`, with two sub-tabs that fit the launcher's default window. The device, model and server logic it shares with the game is in `components/llm/server.cpp`, so the Test button runs exactly what the game runs.
+`apps/launcher/aipage.cpp`, with three sub-tabs that fit the launcher's default window. The device, model and server logic it shares with the game is in `components/llm/server.cpp`, so the Test button runs exactly what the game runs.
 
 **Model tab**
 - **Use:** the installed models (every `.gguf` in the models folder), or Browse… for another file. The chosen one is saved as `[LLM] model`.
@@ -250,6 +250,17 @@ The Windows build compiles and passes OpenMW's tests in CI (GitHub Actions), wit
 - **GPU layers:** Auto (the default) uses llama.cpp's `--fit` to put as many layers on the GPU as fit while keeping **Keep free for the game** (`[LLM] vram reserve`, default 3 GB) free. The rest run on the CPU. A number sets the layers by hand; the model's layer count is read from its GGUF metadata.
 - **Port, start with the game, extra arguments.**
 - **Test:** starts the server on a spare port, asks for one sentence, and reports the load time, tokens per second and how many layers ran on the GPU.
+
+**Server tab** (a server on another computer)
+- **Address** (`[LLM] server url`, e.g. `http://192.168.1.50:8080`): the game then starts no server of its own and sends every request there. A path after the address is kept, for a server behind a reverse proxy. `https://` is refused for now: the game's HTTP client is built without OpenSSL.
+- **API key** (`[LLM] api key`): sent as `Authorization: Bearer` with every request, `/health` and `/props` included. It matches llama-server's `--api-key`.
+- **Wait for a reply / a check** (`[LLM] reply timeout`, default 120 s, and `check timeout`, default 60 s): for large or remote models. Lua reads them with `openmw.llm.timeouts()`.
+- **llama-swap** (one address, several models, picked by the model named in each request) answers the game's requests with 404, since they name none. Its pass-through route works as is: `http://host:8080/upstream/<model id>`. Tested with a 65536-context Gemma behind it: health, `/props`, `/completion` with `json_schema`, and streaming.
+- **Test:** reads `/props` (model, context size), asks for one sentence, and reports the speed. It says which failed: no answer, still loading, or the key refused.
+
+In game, `LlmServer` watches the remote server (`/health` every 10 s while it answers, every 3 s while it doesn't): the text box says "Can't reach the AI server at …" until it answers, and its model and context size are re-read from `/props` each time it comes back. A refused key (401 from `/props`) is reported in the text box. The address type and parser (`LLM::ServerAddress`, `parseServerUrl`) are in `components/llm/server.cpp`, shared with the launcher.
+
+Hosted APIs (OpenAI-compatible services) are not supported yet: every request uses llama.cpp's `/completion` with a prompt the mod formats itself and llama.cpp's `json_schema`, while those services only take chat messages on `/v1/chat/completions`. Supporting them needs a chat-messages mode for the prompt builders and the checks, plus HTTPS.
 
 **Instruct template:** the in-game setting defaults to Automatic, picked from the model's file name (`templates.forModel`). For a hand-run server, the name comes from its `/props`.
 

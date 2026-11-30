@@ -12,13 +12,17 @@
 #include <thread>
 #include <vector>
 
+#include <components/llm/server.hpp>
+
 namespace MWLua
 {
     class ChildProcess;
 
     // Starts the bundled llama-server as a hidden child process when the game starts, waits until it is
     // ready, and stops it on exit. If a server already answers on the configured port, that server is used.
-    // All the work happens on a monitor thread; status() and port() can be called from any thread.
+    // With the [LLM] server url set, nothing is started: the server at that address is watched instead, and comes
+    // and goes as it answers. All the work happens on a monitor thread; status() and address() can be called from
+    // any thread.
     class LlmServer
     {
     public:
@@ -27,7 +31,8 @@ namespace MWLua
             Disabled, // autostart is off: requests go to the configured port
             Starting, // the bundled server is loading the model
             Ready, // the bundled server answers
-            External, // a server that was already running answers
+            External, // a server that was already running, or the remote server, answers
+            Unreachable, // the remote server does not answer
             NoModel, // no model file was found
             Failed, // the bundled server could not be started or stopped unexpectedly
         };
@@ -56,24 +61,25 @@ namespace MWLua
 
         Status status() const;
 
-        // Port requests should go to
-        int port() const { return mPort; }
+        // Where requests should go
+        LLM::ServerAddress address() const;
 
         static std::string_view stateName(State state);
 
     private:
         void run(std::stop_token stopToken);
         bool startBundled(std::stop_token stopToken);
+        void watchRemote(std::stop_token stopToken, const LLM::ServerAddress& address);
         void setStatus(State state, std::string error = {});
         // Sleeps up to `duration`, waking early on stop. Returns false if stopped.
         bool sleep(std::stop_token stopToken, std::chrono::milliseconds duration);
 
         const Paths mPaths;
-        std::atomic<int> mPort;
 
         mutable std::mutex mMutex;
         std::condition_variable_any mWake;
         Status mStatus;
+        LLM::ServerAddress mAddress;
 
         std::unique_ptr<ChildProcess> mProcess; // monitor thread only, and the destructor after joining it
 

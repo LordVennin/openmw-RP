@@ -13,6 +13,7 @@
 #include <thread>
 #include <vector>
 
+#include <components/llm/server.hpp>
 #include <components/lua/asyncpackage.hpp>
 
 namespace httplib
@@ -25,7 +26,7 @@ namespace MWLua
     class LlmServer;
     class LuaManager;
 
-    // Sends chat requests from the openmw.llm package to a local LLM server (e.g. llama-server)
+    // Sends chat requests from the openmw.llm package to the LLM server (e.g. llama-server)
     // on a worker thread. The worker never touches Lua: it only sees request bodies and returns
     // plain strings, which deliverResults() turns into Lua callbacks on the Lua thread.
     class LlmClient
@@ -45,10 +46,10 @@ namespace MWLua
 
         // The functions below must only be called from the Lua thread.
 
-        // Requests go to the server's port. Without a server, to the [LLM] port setting.
+        // Requests go to the server's address. Without a server, to the [LLM] port setting on this computer.
         void setServer(const LlmServer* server) { mServer = server; }
 
-        // Queues a POST of `body` to the endpoint on 127.0.0.1.
+        // Queues a POST of `body` to the endpoint on the server.
         // With `onChunk`, the response is read as a stream of server-sent events (the body must ask the server to
         // stream): onChunk gets the events' data payloads as they arrive, at most once per frame, and the final
         // callback gets the last payload as its body.
@@ -70,7 +71,7 @@ namespace MWLua
         struct Job
         {
             int mId;
-            int mPort;
+            LLM::ServerAddress mAddress;
             Endpoint mEndpoint;
             std::string mBody;
             std::chrono::seconds mTimeout;
