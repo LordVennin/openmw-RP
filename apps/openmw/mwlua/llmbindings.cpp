@@ -265,14 +265,17 @@ namespace MWLua
             if (callback.has_value())
                 cb = LuaUtil::Callback::fromLua(*callback);
             context.mLuaManager->addAction(
-                [actor, script = std::move(script), cb = std::move(cb)] {
+                [context, actor, script = std::move(script), cb = std::move(cb)] {
                     bool ok = false;
                     MWBase::WindowManager* windowManager = MWBase::Environment::get().getWindowManager();
                     if (windowManager->containsMode(MWGui::GM_Dialogue))
                         ok = MWBase::Environment::get().getDialogueManager()->runResultScript(
                             script, actor.ptrOrEmpty());
+                    // Queued, not called here: the callback goes on with the turn (events, setDialogueBusy), and a
+                    // delayed action can't create another one
                     if (cb)
-                        cb->tryCall(ok);
+                        context.mLuaManager->queueCallback(
+                            *cb, sol::main_object(context.mLua->unsafeState(), sol::in_place, ok));
                 },
                 "runResultScriptAction");
         };
