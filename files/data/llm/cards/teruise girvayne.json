@@ -1,0 +1,20 @@
+{
+  "spec": "chara_card_v2",
+  "spec_version": "2.0",
+  "data": {
+    "name": "Teruise Girvayne",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "first_mes": "",
+    "mes_example": "",
+    "creator_notes": "PIN — no vanilla dialogue or background. Known: a Dunmer commoner with her own house in Seyda Neen (the cell is spelled 'Terurise Girvayne's House'). The engine fills race/class for now; personality to be written.",
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "alternate_greetings": [],
+    "tags": ["morrowind"],
+    "creator": "",
+    "character_version": "1",
+    "extensions": {}
+  }
+}

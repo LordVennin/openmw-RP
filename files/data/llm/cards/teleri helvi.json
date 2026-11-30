@@ -1,0 +1,20 @@
+{
+  "spec": "chara_card_v2",
+  "spec_version": "2.0",
+  "data": {
+    "name": "Teleri Helvi",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "first_mes": "",
+    "mes_example": "",
+    "creator_notes": "PIN — no vanilla dialogue or background. Known: a Dunmer commoner in Seyda Neen. The engine fills race/class for now; personality to be written.",
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "alternate_greetings": [],
+    "tags": ["morrowind"],
+    "creator": "",
+    "character_version": "1",
+    "extensions": {}
+  }
+}
