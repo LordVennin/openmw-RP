@@ -55,6 +55,7 @@ namespace MWBase
 
         virtual bool startDialogue(const MWWorld::Ptr& actor, ResponseCallback* callback) = 0;
 
+        virtual bool executeScript(const std::string& script, const MWWorld::Ptr& actor) = 0;
         /// Compiles and runs a dialogue result script with `actor` as the speaker, as vanilla does after showing a
         /// line. Returns false if `actor` is not a live reference or the script failed to compile or threw (the
         /// error is logged). Note that `Choice` and `Goodbye` in the script do what they do in vanilla: they add

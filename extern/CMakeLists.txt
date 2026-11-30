@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-set_directory_properties(PROPERTIES EXCLUDE_FROM_ALL on)
+set_directory_properties(PROPERTIES EXCLUDE_FROM_ALL on SYSTEM on)
 set(CMAKE_CXX_CLANG_TIDY "")
 
 if(NOT OPENMW_USE_SYSTEM_BULLET)
@@ -129,8 +129,8 @@ if(NOT OPENMW_USE_SYSTEM_OSG)
     # OSGoS branch 3.6
     include(FetchContent)
     FetchContent_Declare(osg
-        URL https://github.com/OpenMW/osg/archive/9b384d5439977784e5cd250ff8ff7966928ddd27.zip
-        URL_HASH SHA512=ec9c0975e1d70a30fe68695c7a87cdbe86f69592488c77ece8222c6f089c7ac45b118616c8b6c045e74baf9ee8338243fc46c35d458a5ea4d98f1cea64fb44d6
+        URL https://github.com/OpenMW/osg/archive/e568aace1e62de021df9955c62429cbe55516fd3.zip
+        URL_HASH SHA512=d34ec0d4e09287d288f9b8d524604f44eecdcf41dc254ccf7566dfc8d387285c413864f72d0cadd722e0c251b5712691ccd84a1f5b74b632785380c14c059942
         SOURCE_DIR fetched/osg
     )
     FetchContent_MakeAvailable(osg)
@@ -186,6 +186,16 @@ if (NOT OPENMW_USE_SYSTEM_SQLITE3)
 endif()
 
 add_subdirectory(smhasher)
+
+if(NOT OPENMW_USE_SYSTEM_GLM)
+    include(FetchContent)
+    FetchContent_Declare(glm
+        URL https://github.com/g-truc/glm/archive/refs/tags/1.0.1.tar.gz
+        URL_HASH SHA512=c6c6fa1ea7a7e97820e36ee042a78be248ae828c99c1b1111080d9bf334a5160c9993a70312351c92a867cd49907c95f9f357c8dfe2bc29946da6e83e27ba20c
+        SOURCE_DIR fetched/glm
+    )
+    FetchContent_MakeAvailable(glm)
+endif()
 
 if (BUILD_BENCHMARKS AND NOT OPENMW_USE_SYSTEM_BENCHMARK)
 

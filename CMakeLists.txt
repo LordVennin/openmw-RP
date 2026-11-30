@@ -90,9 +90,10 @@ endif()
 message(STATUS "Configuring OpenMW...")
 
 set(OPENMW_VERSION_MAJOR 0)
-set(OPENMW_VERSION_MINOR 52)
+set(OPENMW_VERSION_MINOR 53)
 set(OPENMW_VERSION_RELEASE 0)
-set(OPENMW_LUA_API_REVISION 163)
+set(OPENMW_COPYRIGHT_YEAR "2026")
+set(OPENMW_LUA_API_REVISION 166)
 set(OPENMW_POSTPROCESSING_API_REVISION 5)
 
 set(OPENMW_VERSION_COMMITHASH "")
@@ -171,6 +172,14 @@ endif()
 option(RECASTNAVIGATION_STATIC "Build recastnavigation static libraries" ${_recastnavigation_static_default})
 
 option(OPENMW_USE_SYSTEM_SQLITE3 "Use system provided SQLite3 library" ON)
+
+option(OPENMW_USE_SYSTEM_GLM "Use system provided OpenGL Mathematics (glm) library" OFF)
+if(OPENMW_USE_SYSTEM_GLM)
+    find_package(glm 1.0 CONFIG REQUIRED)
+endif()
+# Default-constructed glm types start as zero/identity, like the osg types they
+# replace. Global so every translation unit sees the same glm (ODR).
+add_compile_definitions(GLM_FORCE_CTOR_INIT)
 
 option(OPENMW_USE_SYSTEM_BENCHMARK "Use system Google Benchmark library." OFF)
 option(OPENMW_USE_SYSTEM_GOOGLETEST "Use system Google Test library." OFF)
@@ -853,6 +862,13 @@ set(CPACK_PACKAGE_VENDOR "OpenMW.org")
 set(CUSTOM_CPACK_OS_NAME "")
 set(CUSTOM_CPACK_ARCHITECTURE "")
 
+set(CUSTOM_CPACK_LABEL "" CACHE STRING "Override CPack package label. If blank, CPACK_PACKAGE_VERSION will be used.")
+if (CUSTOM_CPACK_LABEL)
+    set(_custom_cpack_label "${CUSTOM_CPACK_LABEL}")
+else ()
+    set(_custom_cpack_label "${CPACK_PACKAGE_VERSION}")
+endif ()
+
 if(APPLE)
     set(CUSTOM_CPACK_OS_NAME "macOS")
 elseif(WIN32)
@@ -871,11 +887,13 @@ else()
     set(CUSTOM_CPACK_ARCHITECTURE "${CMAKE_SYSTEM_PROCESSOR}")
 endif()
 
-set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${CPACK_PACKAGE_VERSION}-${CUSTOM_CPACK_OS_NAME}-${CUSTOM_CPACK_ARCHITECTURE}")
+set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${_custom_cpack_label}-${CUSTOM_CPACK_OS_NAME}-${CUSTOM_CPACK_ARCHITECTURE}")
 
 if (NOT APPLE AND OPENMW_DEPLOY_RUNTIME_DEPENDENCIES)
     if (UNIX)
-        set(pre_exclude_regexes)
+        set(pre_exclude_regexes
+            ^libopenal.so.*
+        )
         set(post_exclude_regexes
             ^/lib64/
             ^/usr/lib64/

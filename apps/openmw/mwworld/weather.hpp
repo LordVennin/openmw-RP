@@ -110,6 +110,14 @@ namespace MWWorld
     class TimeOfDayInterpolator
     {
     public:
+        explicit TimeOfDayInterpolator()
+            : mSunriseValue()
+            , mDayValue()
+            , mSunsetValue()
+            , mNightValue()
+        {
+        }
+
         TimeOfDayInterpolator(const T& sunrise, const T& day, const T& sunset, const T& night)
             : mSunriseValue(sunrise)
             , mDayValue(day)
@@ -130,6 +138,14 @@ namespace MWWorld
         void setSunsetValue(const T& sunsetValue) { mSunsetValue = sunsetValue; }
         void setNightValue(const T& nightValue) { mNightValue = nightValue; }
 
+        void blank()
+        {
+            mSunriseValue = {};
+            mDayValue = {};
+            mSunsetValue = {};
+            mNightValue = {};
+        }
+
     private:
         T mSunriseValue, mDayValue, mSunsetValue, mNightValue;
     };
@@ -138,15 +154,23 @@ namespace MWWorld
     class Weather
     {
     public:
+        static std::string_view getRecordType() { return "Weather"; }
+
         static osg::Vec3f defaultDirection();
 
-        Weather(const ESM::RefId id, const int scriptId, const std::string& name, float stormWindSpeed, float dlFactor,
-            float dlOffset, VFS::Path::NormalizedView particleEffect);
-
         ESM::RefId mId;
-        int mScriptId;
         std::string mName;
         VFS::Path::Normalized mCloudTexture;
+        VFS::Path::Normalized mParticleEffect;
+        VFS::Path::Normalized mRainEffect;
+
+        // Sound effects
+        // This is used for Blight, Ashstorm and Blizzard (Bloodmoon)
+        ESM::RefId mAmbientLoopSoundID;
+        // This is used for Rain and Thunderstorm
+        ESM::RefId mRainLoopSoundID;
+
+        std::array<ESM::RefId, 4> mThunderSoundID;
 
         // Sky (atmosphere) color
         TimeOfDayInterpolator<osg::Vec4f> mSkyColor;
@@ -162,6 +186,10 @@ namespace MWWorld
 
         // Color modulation for the sun itself during sunset
         osg::Vec4f mSunDiscSunsetColor;
+
+        osg::Vec3f mStormDirection;
+        osg::Vec3f mStormParticleRotation;
+        int mScriptId;
 
         // Used by scripts to animate signs, etc based on the wind (GetWindSpeed)
         float mWindSpeed;
@@ -179,21 +207,6 @@ namespace MWWorld
             float FogFactor;
             float FogOffset;
         } mDL;
-
-        // Sound effects
-        // This is used for Blight, Ashstorm and Blizzard (Bloodmoon)
-        ESM::RefId mAmbientLoopSoundID;
-        // This is used for Rain and Thunderstorm
-        ESM::RefId mRainLoopSoundID;
-
-        std::array<ESM::RefId, 4> mThunderSoundID;
-
-        // Is this an ash storm / blight storm? If so, the following will happen:
-        // - The particles and clouds will be oriented so they appear to come from the Red Mountain.
-        // - Characters will animate their hand to protect eyes from the storm when looking in its direction (idlestorm
-        // animation)
-        // - Slower movement when walking against the storm (fStromWalkMult)
-        bool mIsStorm;
 
         // How fast does rain travel down?
         // In Morrowind.ini this is set globally, but we may want to change it per weather later.
@@ -215,23 +228,7 @@ namespace MWWorld
         float mRainMinHeight;
         float mRainMaxHeight;
 
-        VFS::Path::Normalized mParticleEffect;
-
-        VFS::Path::Normalized mRainEffect;
-
-        osg::Vec3f mStormDirection;
-
         float mCloudsMaximumPercent;
-
-        // Note: For Weather Blight, there is a "Disease Chance" (=0.1) setting. But according to MWSFD this feature
-        // is broken in the vanilla game and was disabled.
-
-        float transitionDelta() const;
-        float cloudBlendFactor(const float transitionRatio) const;
-
-        float calculateThunder(const float transitionRatio, const float elapsedSeconds, const bool isPaused);
-
-    private:
         float mTransitionDelta;
 
         // Note: In MW, only thunderstorms support these attributes, but in the interest of making weather more
@@ -241,11 +238,33 @@ namespace MWWorld
         float mThunderThreshold;
         float mFlashDecrement;
 
+        // Note: For Weather Blight, there is a "Disease Chance" (=0.1) setting. But according to MWSFD this feature
+        // is broken in the vanilla game and was disabled.
+
+        float transitionDelta() const;
+        float cloudBlendFactor(const float transitionRatio) const;
+
+        float calculateThunder(const float transitionRatio, const float elapsedSeconds, const bool isPaused);
+
+        void blank();
+
+    private:
         float mFlashBrightness;
 
         void flashDecrement(const float elapsedSeconds);
         float thunderChance(const float transitionRatio, const float elapsedSeconds) const;
         void lightningAndThunder(void);
+
+    public:
+        // Is this an ash storm / blight storm? If so, the following will happen:
+        // - The particles and clouds will be oriented so they appear to come from the Red Mountain.
+        // - Characters will animate their hand to protect eyes from the storm when looking in its direction (idlestorm
+        // animation)
+        // - Slower movement when walking against the storm (fStromWalkMult)
+        bool mIsStorm;
+        bool mRipplesEnabled;
+        bool mUseTorches;
+        bool mOcclusionEnabled;
     };
 
     class WeatherStore;
@@ -280,29 +299,61 @@ namespace MWWorld
     public:
         MoonModel(const std::string& name);
         MoonModel(float fadeInStart, float fadeInFinish, float fadeOutStart, float fadeOutFinish, float axisOffset,
-            float speed, float dailyIncrement, float fadeStartAngle, float fadeEndAngle,
-            float moonShadowEarlyFadeAngle);
+            float speed, float dailyIncrement, float fadeStartAngle, float fadeEndAngle, float moonShadowEarlyFadeAngle,
+            float sunriseHour, float sunsetHour);
 
         MWRender::MoonState calculateState(const TimeStamp& gameTime) const;
 
     private:
+        struct CycleDay
+        {
+            float mRiseHour{};
+            float mHandoverHour{};
+        };
+
+        // Time constant for Morrowind parity.
+        static constexpr float sOneMinute = 0.0167f;
+
+        static constexpr float sRiseHourEpsilon = 1e-4f;
+
+        // The moon repeats itself over this cycle.
+        static constexpr int sDaysPerPhase = 3;
+        static constexpr int sPhasesPerCycle = 8;
+        static constexpr int sDaysPerCycle = sDaysPerPhase * sPhasesPerCycle;
+
+        // This arises from the start date of 16 Last Seed, 427 (with 17 increments).
+        // TODO: Find an alternate formula that doesn't rely on this day being fixed.
+        static constexpr int sStartIncrements = 17;
+
         float mFadeInStart;
         float mFadeInFinish;
         float mFadeOutStart;
         float mFadeOutFinish;
         float mAxisOffset;
         float mSpeed;
+        float mDegreesPerHour;
         float mDailyIncrement;
         float mFadeStartAngle;
         float mFadeEndAngle;
         float mMoonShadowEarlyFadeAngle;
+        float mSunriseHour;
+        float mSunsetHour;
 
-        float angle(int gameDay, float gameHour) const;
-        float moonPhaseHour(int gameDay) const;
-        float moonRiseHour(int gameDay) const;
+        CycleDay mCycle[sDaysPerCycle];
+
+        static float hourOfDay(float hours);
+        static int dayOfCycle(int gameDay);
+        static MWRender::MoonState::Phase phase(int gameDay, bool postHandover);
+
+        void calculateSettings();
+        void buildCycle();
+
+        float hoursUntilVisible() const;
+        float hoursUntilInvisible() const;
+        float riseHour(int gameDay) const;
+        float handoverHour(float prevRiseHour, float nextRiseHour) const;
         float rotation(float hours) const;
-        MWRender::MoonState::Phase phase(const TimeStamp& gameTime) const;
-        bool isVisible(int gameDay, float gameHour) const;
+        float angle(float gameHour, float riseHour) const;
         float shadowBlend(float angle) const;
         float hourlyAlpha(float gameHour) const;
         float earlyMoonShadowAlpha(float angle) const;
@@ -310,6 +361,7 @@ namespace MWWorld
 
     class WeatherStore
     {
+        std::vector<Weather> mInitial;
         std::unordered_map<ESM::RefId, Weather> mStatic;
         std::vector<Weather*> mShared;
 
@@ -318,16 +370,16 @@ namespace MWWorld
         WeatherStore(const WeatherStore&) = delete;
         WeatherStore& operator=(const WeatherStore&) = delete;
 
-        void reset(const MWWorld::ESMStore& store);
+        void reset();
 
         size_t getSize() const { return mShared.size(); }
         const Weather* at(size_t index) const { return mShared.at(index); }
 
         const Weather* search(ESM::RefId id) const;
         const Weather* find(ESM::RefId id) const;
-        Weather* find(ESM::RefId id);
+        Weather* search(ESM::RefId id);
 
-        Weather* insertStatic(Weather&& item);
+        Weather* insertStatic(const Weather& item);
         void eraseStatic(ESM::RefId id);
 
         auto begin() const { return mShared.begin(); }
@@ -368,11 +420,9 @@ namespace MWWorld
         /// Are we in an ash or blight storm?
         bool isInStorm() const;
 
-        osg::Vec3f getStormDirection() const;
-
         void advanceTime(double hours, bool incremental);
 
-        const Weather& getWeather() { return *mWeatherStore->find(mCurrentWeather); }
+        const Weather* getWeather() { return mWeatherStore->search(mCurrentWeather); }
 
         const Weather* getNextWeather() { return mWeatherStore->search(mNextWeather); }
 
@@ -419,8 +469,7 @@ namespace MWWorld
         float mCurrentWindSpeed;
         float mNextWindSpeed;
         bool mIsStorm;
-        bool mPrecipitation;
-        osg::Vec3f mStormDirection;
+        bool mUseTorches;
 
         ESM::RefId mCurrentRegion;
         float mTimePassed;

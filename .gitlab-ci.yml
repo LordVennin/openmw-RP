@@ -30,6 +30,9 @@ variables:
   ARTIFACT_COMPRESSION_LEVEL: "fast"
   CACHE_COMPRESSION_LEVEL: "fast"
   FF_TIMESTAMPS: "true"
+  OPENMW_DEBUGINFOD: OFF
+  UV_PYTHON: "3.14"
+  UV_PYTHON_PREFERENCE: only-managed
 
 .Ubuntu_Image:
   tags:
@@ -44,13 +47,10 @@ Ubuntu_GCC_preprocess:
     key: Ubuntu_GCC_preprocess.ubuntu_24.04.v2
     paths:
       - apt-cache/
-      - .cache/pip/
   stage: build
-  variables:
-    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
   before_script:
     - CI/install_debian_deps.sh openmw-deps openmw-deps-dynamic gcc_preprocess
-    - pip3 install --user --break-system-packages click termtables
+    - CI/install_uv.sh
   script:
     - CI/ubuntu_gcc_preprocess.sh
   rules:
@@ -72,7 +72,7 @@ Ubuntu_GCC_preprocess:
     - export CCACHE_BASEDIR="`pwd`"
     - export CCACHE_DIR="`pwd`/ccache" && mkdir -pv "$CCACHE_DIR"
     - ccache -z -M "${CCACHE_SIZE}"
-    - CI/before_script.linux.sh
+    - CI/before_script.linux.sh -C
     - cd build
     - cmake --build . -- -j $(nproc)
     - df -h
@@ -96,12 +96,113 @@ Ubuntu_GCC_preprocess:
     - df -h
     - du -sh build/
     - du -sh build/install/
-    - du -sh apt-cache/
     - du -sh ccache/
   artifacts:
     paths:
       - build/install/
       - "**/CMakeCache.txt"
+
+Almalinux_Generic:
+  tags:
+    - saas-linux-medium-amd64
+  image: almalinux:9
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "merge_request_event"
+  cache:
+    - key:
+        prefix: almalinux-generic-$CI_COMMIT_REF_PROTECTED
+        files:
+          - CI/linux/deps_versions.sh
+      paths:
+        - deps
+        - ccache
+  stage: build
+  variables:
+    OPENMW_CXX_FLAGS: "-Werror -Werror=implicit-fallthrough"
+    CC: gcc
+    CXX: g++
+    OPENMW_LOCAL_INSTALL: 1
+    CI_OPENMW_USE_VCPKG: true
+    CUSTOM_CPACK_LABEL: $CI_COMMIT_REF_SLUG
+    CCACHE_SIZE: 1G
+  before_script:
+    - dnf install -y epel-release
+    - dnf install -y git binutils gcc-toolset-13 ccache cmake unzip pkg-config p7zip p7zip-plugins python3-pip mesa-libGL-devel libxkbcommon-devel mesa-libEGL-devel fontconfig
+    - source /opt/rh/gcc-toolset-13/enable
+    - ./CI/linux/before_install_for_vcpkg.sh
+  script:
+    - df -h
+    - export CCACHE_BASEDIR="`pwd`"
+    - export CCACHE_DIR="`pwd`/ccache" && mkdir -pv "$CCACHE_DIR"
+    - ccache -z -M "${CCACHE_SIZE}"
+    - CI/before_script.linux.sh -C
+    - cd build
+    - cmake --build . -- -j $(nproc)
+    - ccache -svv
+    - |
+      if [[ -v AWS_ACCESS_KEY_ID ]]; then
+          dnf install -y awscli2 jq
+          ../CI/store-symbols.sh
+          aws --endpoint-url https://rgw.ctrl-c.liu.se s3 sync --size-only SymStore s3://openmw-sym
+      fi
+    - printf "CI_COMMIT_REF_NAME ${CI_COMMIT_REF_NAME}\nCI_JOB_ID ${CI_JOB_ID}\nCI_COMMIT_SHA ${CI_COMMIT_SHA}\n" > CI-ID.txt
+    - cpack -G TXZ -D CPACK_STRIP_FILES=ON -D CPACK_THREADS=0 -D CPACK_INCLUDE_TOPLEVEL_DIRECTORY=0
+    - |
+      if [[ -v AWS_ACCESS_KEY_ID ]]; then
+          artifactDirectory="${CI_PROJECT_NAMESPACE//[\"<>|$'\t'\/\\?*]/_}/${CI_COMMIT_REF_NAME//[\"<>|$'\t'\/\\?*]/_}/${CI_COMMIT_SHORT_SHA//[\"<>|$'\t'\/\\?*]/_}-${CI_JOB_ID//[\"<>|$'\t'\/\\?*]/_}/"
+          aws --endpoint-url https://rgw.ctrl-c.liu.se s3 cp OpenMW*.tar.xz s3://openmw-artifacts/$artifactDirectory
+      fi
+  artifacts:
+    paths:
+      - "**/CMakeCache.txt"
+      - build/OpenMW*.tar.xz
+
+.base_Generic_Integration_Tests:
+  stage: test
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "push" || $CI_PIPELINE_SOURCE == "merge_request_event"
+  needs:
+    - job: "Almalinux_Generic"
+      artifacts: true
+  script:
+    - mkdir -p install
+    - |
+      for package in build/OpenMW*.tar.xz; do
+          echo "Extracting '$package'..."
+          tar -xf "$package" -C install
+      done
+    - export OPENMW_DEBUGINFOD=ON
+    - CI/run_integration_tests.sh
+  after_script:
+    - |
+      if [[ -f /tmp/openmw-crash.log ]]; then
+        cat /tmp/openmw-crash.log
+        cp /tmp/openmw-crash.log openmw-crash.log
+      fi
+  variables:
+    EXAMPLE_SUITE_REVISION: a1ba6fc9d7315c2158ef4c60349fc4e71b7ca343
+    OPENMW_BINARY: install/openmw
+  artifacts:
+    paths:
+      - openmw-crash.log
+
+Almalinux_Generic_Integration_Tests:
+  extends: .base_Generic_Integration_Tests
+  image: almalinux:9
+  variables:
+    OPENMW_INTEGRATION_TESTS_RANDOM_SEED: 1
+  before_script:
+    - dnf install -y xorg-x11-server-Xvfb alsa-utils git-lfs openal-soft
+    - CI/install_uv.sh
+
+Arch_Linux_Generic_Integration_Tests:
+  extends: .base_Generic_Integration_Tests
+  image: archlinux
+  variables:
+    OPENMW_INTEGRATION_TESTS_RANDOM_SEED: 2
+  before_script:
+    - pacman --noconfirm -Syu xorg-server-xvfb alsa-utils git-lfs openal
+    - CI/install_uv.sh
 
 PushToCoverityBranch:
   tags:
@@ -126,7 +227,7 @@ Coverity:
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
   cache:
-    key: Coverity.ubuntu_24.04.v2.$CI_COMMIT_REF_PROTECTED
+    key: Coverity.ubuntu_24.04.v3.$CI_COMMIT_REF_PROTECTED
     paths:
     - apt-cache/
     - ccache/
@@ -147,7 +248,7 @@ Coverity:
     - export COVERITY_NO_LOG_ENVIRONMENT_VARIABLES=1
     - mkdir -pv "${CCACHE_DIR}"
     - ccache -z -M "${CCACHE_SIZE}"
-    - CI/before_script.linux.sh
+    - CI/before_script.linux.sh -C
     - cov-analysis-linux64-*/bin/cov-configure --template --comptype prefix --compiler ccache
     - cov-analysis-linux64-*/bin/cov-build --dir cov-int cmake --build build -- -j $(nproc)
     - ccache -svv
@@ -182,7 +283,7 @@ Coverity_Upload:
 Ubuntu_GCC:
   extends: .Ubuntu
   cache:
-    key: Ubuntu_GCC.ubuntu_24.04.v2.$CI_COMMIT_REF_PROTECTED
+    key: Ubuntu_GCC.ubuntu_24.04.v3.$CI_COMMIT_REF_PROTECTED
   before_script:
     - CI/install_debian_deps.sh gcc openmw-deps openmw-deps-dynamic
   variables:
@@ -196,7 +297,7 @@ Ubuntu_GCC:
 Ubuntu_GCC_asan:
   extends: Ubuntu_GCC
   cache:
-    key: Ubuntu_GCC_asan.ubuntu_24.04.v2.$CI_COMMIT_REF_PROTECTED
+    key: Ubuntu_GCC_asan.ubuntu_24.04.v3.$CI_COMMIT_REF_PROTECTED
   variables:
     CMAKE_BUILD_TYPE: Debug
     CMAKE_CXX_FLAGS_DEBUG: -g -O1 -fno-omit-frame-pointer -fsanitize=address -fsanitize=pointer-subtract -fsanitize=leak
@@ -220,6 +321,7 @@ Clang_Format:
     - CI/check_cmake_format.sh
     - CI/check_file_names.sh
     - CI/check_clang_format.sh
+  timeout: 15m
 
 Lupdate:
   extends: .Ubuntu_Image
@@ -234,6 +336,7 @@ Lupdate:
     - CI/install_debian_deps.sh openmw-qt-translations
   script:
     - CI/check_qt_translations.sh
+  timeout: 15m
 
 Teal:
   stage: checks
@@ -247,11 +350,12 @@ Teal:
     when: always
     paths:
       - teal_declarations
+  timeout: 15m
 
 Ubuntu_GCC_Debug:
   extends: .Ubuntu
   cache:
-    key: Ubuntu_GCC_Debug.ubuntu_24.04.v3.$CI_COMMIT_REF_PROTECTED
+    key: Ubuntu_GCC_Debug.ubuntu_24.04.v4.$CI_COMMIT_REF_PROTECTED
   before_script:
     - CI/install_debian_deps.sh gcc openmw-deps openmw-deps-dynamic
   variables:
@@ -267,7 +371,7 @@ Ubuntu_GCC_Debug:
 Ubuntu_GCC_tests:
   extends: Ubuntu_GCC
   cache:
-    key: Ubuntu_GCC_tests.ubuntu_24.04.v2.$CI_COMMIT_REF_PROTECTED
+    key: Ubuntu_GCC_tests.ubuntu_24.04.v3.$CI_COMMIT_REF_PROTECTED
   variables:
     CCACHE_SIZE: 1G
     BUILD_TESTS_ONLY: 1
@@ -281,7 +385,7 @@ Ubuntu_GCC_tests:
 .Ubuntu_GCC_tests_Debug:
   extends: Ubuntu_GCC
   cache:
-    key: Ubuntu_GCC_tests_Debug.ubuntu_24.04.v2.$CI_COMMIT_REF_PROTECTED
+    key: Ubuntu_GCC_tests_Debug.ubuntu_24.04.v3.$CI_COMMIT_REF_PROTECTED
   variables:
     CCACHE_SIZE: 1G
     BUILD_TESTS_ONLY: 1
@@ -297,7 +401,7 @@ Ubuntu_GCC_tests:
 Ubuntu_GCC_tests_asan:
   extends: Ubuntu_GCC
   cache:
-    key: Ubuntu_GCC_tests_asan.ubuntu_24.04.v2.$CI_COMMIT_REF_PROTECTED
+    key: Ubuntu_GCC_tests_asan.ubuntu_24.04.v3.$CI_COMMIT_REF_PROTECTED
   variables:
     CCACHE_SIZE: 1G
     BUILD_TESTS_ONLY: 1
@@ -320,7 +424,7 @@ Ubuntu_GCC_tests_asan:
 Ubuntu_GCC_tests_ubsan:
   extends: Ubuntu_GCC
   cache:
-    key: Ubuntu_GCC_tests_ubsan.ubuntu_24.04.v2.$CI_COMMIT_REF_PROTECTED
+    key: Ubuntu_GCC_tests_ubsan.ubuntu_24.04.v3.$CI_COMMIT_REF_PROTECTED
   variables:
     CCACHE_SIZE: 1G
     BUILD_TESTS_ONLY: 1
@@ -340,7 +444,7 @@ Ubuntu_GCC_tests_ubsan:
 .Ubuntu_GCC_tests_tsan:
   extends: Ubuntu_GCC
   cache:
-    key: Ubuntu_GCC_tests_tsan.ubuntu_24.04.v2.$CI_COMMIT_REF_PROTECTED
+    key: Ubuntu_GCC_tests_tsan.ubuntu_24.04.v3.$CI_COMMIT_REF_PROTECTED
   variables:
     CCACHE_SIZE: 1G
     BUILD_TESTS_ONLY: 1
@@ -391,7 +495,7 @@ Ubuntu_GCC_tests_coverage:
         - "CI/**/*"
         - ".gitlab-ci.yml"
   cache:
-    key: Ubuntu_GCC_FetchContent_Static_Deps.ubuntu_24.04.v2.$CI_COMMIT_REF_PROTECTED
+    key: Ubuntu_GCC_FetchContent_Static_Deps.ubuntu_24.04.v3.$CI_COMMIT_REF_PROTECTED
     paths:
       - apt-cache/
       - ccache/
@@ -410,7 +514,7 @@ Ubuntu_Clang:
   before_script:
     - CI/install_debian_deps.sh clang openmw-deps openmw-deps-dynamic
   cache:
-    key: Ubuntu_Clang.ubuntu_24.04.v3.$CI_COMMIT_REF_PROTECTED
+    key: Ubuntu_Clang.ubuntu_24.04.v4.$CI_COMMIT_REF_PROTECTED
   variables:
     CC: clang
     CXX: clang++
@@ -426,7 +530,7 @@ Ubuntu_Clang:
     - curl https://raw.githubusercontent.com/matus-chochlik/ctcache/e33c063ca6e52b48bcefbc45d46d8c150ffa81ca/src/ctcache/clang_tidy_cache.py -o /usr/local/bin/clang_tidy_cache.py
     - chmod 0775 /usr/local/bin/clang_tidy_cache.py
   cache:
-    key: Ubuntu_Clang_Tidy.ubuntu_24.04.v2.$CI_COMMIT_REF_PROTECTED
+    key: Ubuntu_Clang_Tidy.ubuntu_24.04.v3.$CI_COMMIT_REF_PROTECTED
     paths:
       - apt-cache/
       - ctcache/
@@ -446,7 +550,7 @@ Ubuntu_Clang:
     - mkdir -pv "${CCACHE_DIR}"
     - mkdir -pv "${CTCACHE_DIR}"
     - ccache -z -M "${CCACHE_SIZE}"
-    - CI/before_script.linux.sh
+    - CI/before_script.linux.sh -C
     - mkdir -p build/extern build/apps/launcher build/apps/opencs build/apps/wizard
     - cp extern/.clang-tidy build/extern/
     - cp extern/.clang-tidy build/apps/launcher/
@@ -498,7 +602,7 @@ Ubuntu_Clang_Tidy_other:
 Ubuntu_Clang_tests_Debug:
   extends: Ubuntu_Clang
   cache:
-    key: Ubuntu_Clang_tests_Debug.ubuntu_24.04.v2.$CI_COMMIT_REF_PROTECTED
+    key: Ubuntu_Clang_tests_Debug.ubuntu_24.04.v3.$CI_COMMIT_REF_PROTECTED
   variables:
     CCACHE_SIZE: 1G
     BUILD_TESTS_ONLY: 1
@@ -514,16 +618,14 @@ Ubuntu_Clang_tests_Debug:
   extends: .Ubuntu_Image
   stage: test
   variables:
-    PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
     EXAMPLE_SUITE_REVISION: a1ba6fc9d7315c2158ef4c60349fc4e71b7ca343
     ENABLE_DEBUG_ARCHIVES: 1
   cache:
     paths:
-      - .cache/pip
       - apt-cache/
   before_script:
     - CI/install_debian_deps.sh $OPENMW_DEPS
-    - pip3 install --user --break-system-packages numpy matplotlib termtables click
+    - CI/install_uv.sh
   script:
     - CI/run_integration_tests.sh
   after_script:
@@ -546,18 +648,20 @@ Ubuntu_Clang_integration_tests:
   needs:
     - Ubuntu_Clang
   cache:
-    key: Ubuntu_Clang_integration_tests.ubuntu_24.04.v4.$CI_COMMIT_REF_PROTECTED
+    key: Ubuntu_Clang_integration_tests.ubuntu_24.04.v5.$CI_COMMIT_REF_PROTECTED
   variables:
     OPENMW_DEPS: openmw-integration-tests
+    OPENMW_INTEGRATION_TESTS_RANDOM_SEED: 3
 
 Ubuntu_GCC_integration_tests_asan:
   extends: .Ubuntu_integration_tests_base
   needs:
     - Ubuntu_GCC_asan
   cache:
-    key: Ubuntu_GCC_integration_tests_asan.ubuntu_24.04.v3.$CI_COMMIT_REF_PROTECTED
+    key: Ubuntu_GCC_integration_tests_asan.ubuntu_24.04.v4.$CI_COMMIT_REF_PROTECTED
   variables:
     OPENMW_DEPS: openmw-integration-tests libasan
+    OPENMW_INTEGRATION_TESTS_RANDOM_SEED: 4
     ASAN_OPTIONS: halt_on_error=1:strict_string_checks=1:detect_stack_use_after_return=1:check_initialization_order=1:strict_init_order=1:detect_leaks=0
 
 .MacOS:
@@ -612,7 +716,7 @@ macOS26_Xcode26_amd64:
       allow_failure: true
   cache:
     key:
-      prefix: macOS26_Xcode26_amd64.v1.$CI_COMMIT_REF_PROTECTED
+      prefix: macOS26_Xcode26_amd64.v2.$CI_COMMIT_REF_PROTECTED
       files:
         - CI/macos/deps_versions.sh
     paths:
@@ -631,7 +735,7 @@ macOS26_Xcode26_arm64:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   cache:
     key:
-      prefix: macOS26_Xcode26_arm64.v1.$CI_COMMIT_REF_PROTECTED
+      prefix: macOS26_Xcode26_arm64.v2.$CI_COMMIT_REF_PROTECTED
       files:
         - CI/macos/deps_versions.sh
     paths:
@@ -879,7 +983,7 @@ Windows_Ninja_RelWithDebInfo_GroupOne:
       - deps
       - MSVC2022_64_Ninja/deps/Qt
     - key:
-        prefix: ninja-2022-RelWithDebInfo-GroupOne-$CI_COMMIT_REF_PROTECTED
+        prefix: ninja-2022-RelWithDebInfo-GroupOne.v2-$CI_COMMIT_REF_PROTECTED
         files:
           - CI/deps_versions.msvc.sh
       paths:
@@ -901,7 +1005,7 @@ Windows_Ninja_RelWithDebInfo_GroupTwo:
       - deps
       - MSVC2022_64_Ninja/deps/Qt
     - key:
-        prefix: ninja-2022-RelWithDebInfo-GroupTwo-$CI_COMMIT_REF_PROTECTED
+        prefix: ninja-2022-RelWithDebInfo-GroupTwo.v2-$CI_COMMIT_REF_PROTECTED
         files:
           - CI/deps_versions.msvc.sh
       paths:
@@ -985,14 +1089,14 @@ Windows_Ninja_CacheInit_RelWithDebInfo:
       - MSVC2022_64_Ninja/deps/Qt
       policy: push
     - key:
-        prefix: ninja-2022-RelWithDebInfo-GroupOne-$CI_COMMIT_REF_PROTECTED
+        prefix: ninja-2022-RelWithDebInfo-GroupOne.v2-$CI_COMMIT_REF_PROTECTED
         files:
           - CI/deps_versions.msvc.sh
       paths:
       - ccache
       policy: push
     - key:
-        prefix: ninja-2022-RelWithDebInfo-GroupTwo-$CI_COMMIT_REF_PROTECTED
+        prefix: ninja-2022-RelWithDebInfo-GroupTwo.v2-$CI_COMMIT_REF_PROTECTED
         files:
           - CI/deps_versions.msvc.sh
       paths:
@@ -1141,7 +1245,7 @@ Windows_MSBuild_RelWithDebInfo_GroupOne:
       - deps
       - MSVC2022_64/deps/Qt
     - key:
-        prefix: msbuild-2022-RelWithDebInfo-GroupOne-$CI_COMMIT_REF_PROTECTED
+        prefix: msbuild-2022-RelWithDebInfo-GroupOne.v2-$CI_COMMIT_REF_PROTECTED
         files:
           - CI/deps_versions.msvc.sh
       paths:
@@ -1163,7 +1267,7 @@ Windows_MSBuild_RelWithDebInfo_GroupTwo:
       - deps
       - MSVC2022_64/deps/Qt
     - key:
-        prefix: msbuild-2022-RelWithDebInfo-GroupTwo-$CI_COMMIT_REF_PROTECTED
+        prefix: msbuild-2022-RelWithDebInfo-GroupTwo.v2-$CI_COMMIT_REF_PROTECTED
         files:
           - CI/deps_versions.msvc.sh
       paths:
@@ -1209,14 +1313,14 @@ Windows_MSBuild_CacheInit_RelWithDebInfo:
       - MSVC2022_64/deps/Qt
       policy: push
     - key:
-        prefix: msbuild-2022-RelWithDebInfo-GroupOne-$CI_COMMIT_REF_PROTECTED
+        prefix: msbuild-2022-RelWithDebInfo-GroupOne.v2-$CI_COMMIT_REF_PROTECTED
         files:
           - CI/deps_versions.msvc.sh
       paths:
       - ccache
       policy: push
     - key:
-        prefix: msbuild-2022-RelWithDebInfo-GroupTwo-$CI_COMMIT_REF_PROTECTED
+        prefix: msbuild-2022-RelWithDebInfo-GroupTwo.v2-$CI_COMMIT_REF_PROTECTED
         files:
           - CI/deps_versions.msvc.sh
       paths:
@@ -1233,7 +1337,7 @@ Windows_MSBuild_CacheInit_RelWithDebInfo:
   variables:
     CCACHE_SIZE: 3G
   cache:
-    key: Ubuntu__Focal_AndroidNDK_r22b_arm64-v8a.v2
+    key: Ubuntu__Focal_AndroidNDK_r22b_arm64-v8a.v3
     paths:
       - apt-cache/
       - ccache/
