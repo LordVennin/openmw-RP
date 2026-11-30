@@ -3,6 +3,8 @@
 --              reply; the handover is applied first, with vanilla quest effects and rewards (scripts/llm/handover.lua),
 --              so the reply can react to it.
 --   give_item  (proposal) the NPC hands the player something in their reply; the player accepts or refuses.
+--   take_item  (proposal) the NPC takes one of the player's items in their reply (*grabs the ring*); the reply can't
+--              move it, so the player hands it over or keeps it.
 -- Only items actually in the giver's inventory and mentioned in the exchange can be named by the model.
 
 local async = require('openmw.async')
@@ -148,6 +150,9 @@ local function applyTransfer(game, turn, transfer, done, options)
             done(result)
             return
         end
+        -- What changed hands this turn, so the reply isn't told the player still holds it
+        turn.moved = turn.moved or {}
+        turn.moved[transfer.item] = true
         if result.script then
             runResultScript(game, turn, options, result, effects, done)
             return
@@ -234,14 +239,39 @@ local function accept(game, turn, params)
     end)
 end
 
+-- The NPC takes or accepts one of the player's items in their reply ("*he grabs the ring*"): the reply can't move
+-- it, so the player decides. Handing it over is a normal handover, vanilla quest effects included; keeping it is
+-- remembered, so the next reply knows the player still has it.
+local function take(game, turn, params)
+    local transfer = params.transfer
+    useQuestAmount(game, turn, transfer, params.candidates or {})
+    local label = itemLabel(transfer.name or transfer.item, transfer.count)
+    game.choices(turn, 'after', {
+        { id = 'yes', label = game.l10n('handOverChoice', { item = label }) },
+        { id = 'no', label = game.l10n('keepChoice') },
+    }, function(choiceId)
+        if choiceId ~= 'yes' then
+            game.historyEvent(turn.npc, string.format('%s reached for %s, but the stranger kept it. %s does not have it.',
+                turn.npcName, label, turn.npcName))
+            game.finishTurn()
+            return
+        end
+        applyTransfer(game, turn, transfer, function()
+            game.finishTurn()
+        end)
+    end)
+end
+
 M.intents = {
     {
         name = 'give',
         params = { 'item', 'count' },
         describe = function(ctx)
             return ctx.playerName .. ' hands one of their items or gold to ' .. ctx.npcName .. ' now ("here, take it", '
-                .. '"have some gold", "here is the money you asked for"), including paying a price or a debt. Gold '
-                .. 'handed over to buy favour, help or silence is bribe, not give.'
+                .. '"have some gold", "here is the money you asked for", "it\'s yours"), including paying a price or a '
+                .. 'debt, and giving back something ' .. ctx.npcName .. ' lost, even when asked as a question ("It\'s '
+                .. 'yours, isn\'t it?"). The item may have been named earlier in the conversation. Only showing it or '
+                .. 'asking about it is none. Gold handed over to buy favour, help or silence is bribe, not give.'
         end,
         available = function(ctx)
             return #ctx.candidates > 0
@@ -267,13 +297,31 @@ M.proposals = {
                 .. 'and refusals do not count.'
         end,
         available = function(ctx)
-            return #ctx.candidates > 0
+            return check.anyCarried(ctx.candidates, 'npcCount')
         end,
         parse = function(ctx, answer)
             local transfer = check.transfer(answer, ctx.candidates, check.NPC_GIVES)
             return transfer and { transfer = transfer } or nil
         end,
         run = accept,
+    },
+    {
+        name = 'take_item',
+        params = { 'item', 'count' },
+        describe = function(ctx)
+            return ctx.npcName .. ' takes, grabs or accepts one of ' .. ctx.playerName .. '\'s items or gold now, as if '
+                .. 'it changed hands (*takes the ring*, *snatches the purse*, "I\'ll keep this, thank you"). Only items '
+                .. ctx.playerName .. ' carries count. Asking for something, holding out a hand, refusing it, and '
+                .. ctx.npcName .. ' giving something do not count.'
+        end,
+        available = function(ctx)
+            return check.anyCarried(ctx.candidates, 'playerCount')
+        end,
+        parse = function(ctx, answer)
+            local transfer = check.transfer(answer, ctx.candidates, check.PLAYER_GIVES)
+            return transfer and { transfer = transfer, candidates = ctx.candidates } or nil
+        end,
+        run = take,
     },
 }
 

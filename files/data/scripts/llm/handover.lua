@@ -221,7 +221,8 @@ end
 function M.canRun(script)
     for rawLine in (script .. '\n'):gmatch('([^\r\n]*)\r?\n') do
         local line = rawLine:lower():gsub('%s*;.*$', ''):gsub('^%s+', '')
-        if line:match('^choice%s') or line:match('^goodbye%s*$') then
+        -- vanilla writes `Choice "a" 1`, `Choice, "a", 1` and `Choice: "a" 1`
+        if line:match('^choice[%s,:]') or line:match('^goodbye%s*$') then
             return false
         end
     end

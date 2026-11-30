@@ -103,6 +103,54 @@ function M.findCandidates(texts, playerItems, npcItems, limit)
     return candidates
 end
 
+-- Items the player might hand over in their line. A line often points back at an item named a moment earlier
+-- ("It's yours?", "here, take it"), so items from the player's previous line and the NPC's last line count too,
+-- after the ones named in this line.
+-- @param line the player's line
+-- @param earlier the player's previous line and the NPC's last line (nil entries are skipped)
+function M.intentCandidates(line, earlier, playerItems, limit)
+    limit = limit or 8
+    local candidates = M.findCandidates({ line }, playerItems, {}, limit)
+    local texts = {}
+    for i = 1, #earlier do
+        if earlier[i] and earlier[i] ~= '' then
+            texts[#texts + 1] = earlier[i]
+        end
+    end
+    if #texts == 0 then
+        return candidates
+    end
+    local seen = {}
+    for _, c in ipairs(candidates) do
+        seen[c.id] = true
+    end
+    for _, c in ipairs(M.findCandidates(texts, playerItems, {}, limit)) do
+        if #candidates >= limit then
+            break
+        end
+        if not seen[c.id] then
+            candidates[#candidates + 1] = c
+        end
+    end
+    return candidates
+end
+
+-- Items that might change hands in the NPC's reply, from either side: the NPC giving one of theirs, or taking one of
+-- the player's
+function M.proposalCandidates(line, reply, playerItems, npcItems, limit)
+    return M.findCandidates({ line, reply }, playerItems, npcItems, limit)
+end
+
+-- Whether any candidate is carried by that side ('playerCount' or 'npcCount')
+function M.anyCarried(candidates, side)
+    for _, c in ipairs(candidates) do
+        if (c[side] or 0) > 0 then
+            return true
+        end
+    end
+    return false
+end
+
 -- The largest count a check may answer for these candidates
 function M.maxCount(candidates)
     local max = 1

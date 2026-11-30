@@ -11,8 +11,8 @@
 --              it took over the turn (it waits for a choice before the reply)
 --   noneWords  words that name the intent but often appear in lines that don't mean it (optional)
 -- This module builds a check's prompt and schema from the entries that are available, and parses its answer.
--- `ctx` is plain data: { npcName, playerName, userLine, npcLastLine, reply, candidates, services, followerState,
--- serviceUsed }.
+-- `ctx` is plain data: { npcName, playerName, userLine, playerLastLine, npcLastLine, reply, candidates, services,
+-- followerState, serviceUsed }.
 
 local check = require('scripts.llm.actions.check')
 
@@ -35,12 +35,25 @@ local PARAM_ORDER = { 'item', 'count', 'service', 'faction' }
 local PARAMS = {
     item = {
         context = function(ctx, kind)
-            local giver = kind == M.INTENT and ctx.playerName or ctx.npcName
-            local countField = kind == M.INTENT and 'playerCount' or 'npcCount'
-            local what = kind == M.INTENT and 'could be given' or 'could be involved'
-            local lines = { 'Items ' .. giver .. ' carries that ' .. what .. ' (id - name - count):' }
-            for _, c in ipairs(ctx.candidates) do
-                lines[#lines + 1] = string.format('%s - %s - %d', c.id, c.name or c.id, c[countField])
+            local lines
+            if kind == M.INTENT then
+                lines = { 'Items ' .. ctx.playerName .. ' carries that could be given (id - name - count):' }
+                for _, c in ipairs(ctx.candidates) do
+                    lines[#lines + 1] = string.format('%s - %s - %d', c.id, c.name or c.id, c.playerCount)
+                end
+            else
+                -- Either side's items: the NPC may give one of theirs or take one of the player's
+                lines = { 'Items that could be involved (id - name - who carries how many):' }
+                for _, c in ipairs(ctx.candidates) do
+                    local holders = {}
+                    if (c.npcCount or 0) > 0 then
+                        holders[#holders + 1] = string.format('%s has %d', ctx.npcName, c.npcCount)
+                    end
+                    if (c.playerCount or 0) > 0 then
+                        holders[#holders + 1] = string.format('%s has %d', ctx.playerName, c.playerCount)
+                    end
+                    lines[#lines + 1] = string.format('%s - %s - %s', c.id, c.name or c.id, table.concat(holders, ', '))
+                end
             end
             if #ctx.candidates == 0 then
                 lines[#lines + 1] = '(none)'
@@ -182,6 +195,10 @@ function M.prompt(kind, template, ctx, entries)
 
     local lines = {}
     if kind == M.INTENT then
+        -- The exchange just before, so a line like "It's yours?" can be read
+        if ctx.playerLastLine and ctx.playerLastLine ~= '' then
+            lines[#lines + 1] = ctx.playerName .. ' (earlier): ' .. ctx.playerLastLine
+        end
         if ctx.npcLastLine and ctx.npcLastLine ~= '' then
             lines[#lines + 1] = ctx.npcName .. ' (just before): ' .. ctx.npcLastLine
         end

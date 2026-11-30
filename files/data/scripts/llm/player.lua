@@ -453,29 +453,62 @@ local function npcLastLine(history)
     return history.greeting
 end
 
--- What the action checks know about the turn. Intents look at the player's line and the items they carry;
--- proposals at the NPC's reply and the items the NPC carries.
+local function playerLastLine(history)
+    for i = #history.turns, 1, -1 do
+        if history.turns[i].role == 'user' then
+            return history.turns[i].text
+        end
+    end
+    return nil
+end
+
+-- What the action checks know about the turn. Intents look at the player's line (and the exchange just before it)
+-- and the items they carry; proposals at the NPC's reply and the items either of them carries.
 local function checkContext(turn, kind, reply)
+    local history = historyFor(turn.npc)
     local ctx = {
         npcName = turn.npcName,
         playerName = playerName(),
         userLine = turn.userText,
-        npcLastLine = npcLastLine(historyFor(turn.npc)),
+        playerLastLine = playerLastLine(history),
+        npcLastLine = npcLastLine(history),
         reply = reply,
         services = service.forNpc(turn.npc),
         followerState = followerState(turn.npc),
         serviceUsed = turn.serviceUsed,
     }
     if kind == registry.INTENT then
-        ctx.candidates = check.findCandidates({ turn.userText }, inventoryItems(self.object), {},
-            turn.limits.actionCandidates)
+        ctx.candidates = check.intentCandidates(turn.userText, { ctx.playerLastLine, ctx.npcLastLine },
+            inventoryItems(self.object), turn.limits.actionCandidates)
+        -- The player's items in play this turn: if none changes hands, the reply is told they still hold them
+        turn.itemsInPlay = ctx.candidates
         local factionInfo = faction.forNpc()
         ctx.joinTopics, ctx.canAdvance = factionInfo.joinTopics, factionInfo.canAdvance
     else
-        ctx.candidates = check.findCandidates({ turn.userText, reply }, {}, inventoryItems(turn.npc),
-            turn.limits.actionCandidates)
+        ctx.candidates = check.proposalCandidates(turn.userText, reply, inventoryItems(self.object),
+            inventoryItems(turn.npc), turn.limits.actionCandidates)
     end
     return ctx
+end
+
+-- [Items] note: the player's items talked about this turn that did not change hands. Without it, a reply can
+-- narrate the NPC taking something ("*grabs the ring*") that never moved.
+local function itemsNote(turn)
+    if not turn.itemsInPlay or #turn.itemsInPlay == 0 then
+        return nil
+    end
+    local held = {}
+    for _, c in ipairs(turn.itemsInPlay) do
+        if not (turn.moved and turn.moved[c.id]) and c.playerCount > 0 then
+            held[#held + 1] = c.id == check.GOLD_ID and 'their gold' or (c.name or c.id)
+        end
+    end
+    if #held == 0 then
+        return nil
+    end
+    return string.format('[Items]\nThe stranger still has %s: nothing has changed hands. %s may ask for it or reach '
+        .. 'for it, but must not take it, hold it or describe having it. Items only change hands in [What just '
+        .. 'happened].', table.concat(held, ', '), turn.npcName)
 end
 
 -- Runs an action check; onResult(turn, chosen) gets { entry, params } or nil
@@ -798,6 +831,10 @@ startReply = function(turn)
     end
     if #travelling > 0 then
         notes[#notes + 1] = '[Travelling with the stranger]\n' .. table.concat(travelling, '\n')
+    end
+    local itemNote = itemsNote(turn)
+    if itemNote then
+        notes[#notes + 1] = itemNote
     end
     local happenedNote = justHappenedNote(turn)
     if happenedNote then
