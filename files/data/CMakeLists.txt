@@ -133,11 +133,13 @@ set(BUILTIN_DATA_FILES
     scripts/llm/actions/persuade.lua
     scripts/llm/actions/registry.lua
     scripts/llm/actions/service.lua
+    scripts/llm/actor.lua
     scripts/llm/budget.lua
     scripts/llm/cards.lua
     scripts/llm/directions.lua
     scripts/llm/followers.lua
     scripts/llm/generated.lua
+    scripts/llm/happenings.lua
     scripts/llm/global.lua
     scripts/llm/handover.lua
     scripts/llm/knowledge.lua
@@ -151,6 +153,7 @@ set(BUILTIN_DATA_FILES
     scripts/llm/scene.lua
     scripts/llm/settings.lua
     scripts/llm/templates.lua
+    scripts/llm/when.lua
     l10n/LLMDialogue/en.yaml
 
     builtin.omwscripts

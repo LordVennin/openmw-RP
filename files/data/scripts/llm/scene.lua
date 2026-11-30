@@ -8,6 +8,7 @@ local types = require('openmw.types')
 local calendar = require('openmw_aux.calendar')
 
 local budget = require('scripts.llm.budget')
+local when = require('scripts.llm.when')
 
 local M = {}
 
@@ -79,18 +80,7 @@ local function cellName(cell)
     return 'the wilderness'
 end
 
-local function partOfDay(hour)
-    if hour < 5 then
-        return 'night'
-    elseif hour < 12 then
-        return 'morning'
-    elseif hour < 17 then
-        return 'afternoon'
-    elseif hour < 21 then
-        return 'evening'
-    end
-    return 'night'
-end
+local partOfDay = when.partOfDay
 
 -- "friendly", "neutral"... from a 0-100 disposition
 function M.dispositionWords(value)

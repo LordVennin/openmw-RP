@@ -17,6 +17,7 @@ local check = require('scripts.llm.actions.check')
 local directions = require('scripts.llm.directions')
 local faction = require('scripts.llm.actions.faction')
 local generated = require('scripts.llm.generated')
+local happenings = require('scripts.llm.happenings')
 local json = require('scripts.llm.json')
 local knowledge = require('scripts.llm.knowledge')
 local lorebook = require('scripts.llm.lorebook')
@@ -28,6 +29,7 @@ local sanitize = require('scripts.llm.sanitize')
 local scene = require('scripts.llm.scene')
 local service = require('scripts.llm.actions.service')
 local templates = require('scripts.llm.templates')
+local when = require('scripts.llm.when')
 
 local l10n = core.l10n('LLMDialogue')
 local generalSettings = storage.playerSection('SettingsLLMDialogue')
@@ -38,8 +40,12 @@ local MAX_SAVED_NPCS = 30
 local MAX_SAVED_TURNS = 20
 local MAX_SAVED_EVENTS = 5
 
--- npc id -> { greeting = string, turns = list of { role, text }, events = list of strings, lastUsed = game time }
+-- npc id -> { greeting = string, turns = list of { role, text, session, at }, events = list of strings,
+--   lastUsed = game time, session = number of conversations so far, lastEnd = when the last one ended,
+--   previousEnd = when the one before this one ended }
 local histories = {}
+-- Fights and deaths around the player lately (happenings.lua), oldest first
+local happened = {}
 -- The NPC whose dialogue window is open, or nil
 local dialogueNpc = nil
 -- The turn in progress, or nil: { id, stage (see below), npc, npcName, userText, limits, eventsBefore, happened,
@@ -118,6 +124,42 @@ local function historyFor(npc)
     history.events = history.events or {}
     history.lastUsed = core.getGameTime()
     return history
+end
+
+-- The history for the prompt: the first player turn of each later conversation starts with its date, so the model
+-- can tell an old conversation from this one. Turns saved before conversations were dated have none.
+local function datedTurns(turns)
+    local result = {}
+    local previous
+    for i, entry in ipairs(turns) do
+        local text = entry.text
+        if entry.role == 'user' and entry.session and entry.at and previous and previous.session
+            and previous.session ~= entry.session then
+            text = '[' .. when.conversationHeading(entry.at) .. ']\n' .. text
+        end
+        result[i] = { role = entry.role, text = text, topic = entry.topic }
+        previous = entry
+    end
+    return result
+end
+
+-- The player's line as the prompt shows it: the first line of a later conversation starts with today's date, like
+-- the first lines of earlier ones in the history (datedTurns)
+local function openingLine(history, text)
+    local last = history.turns[#history.turns]
+    if history.session and last and last.session and last.session ~= history.session then
+        return '[' .. when.conversationHeading(core.getGameTime()) .. ']\n' .. text
+    end
+    return text
+end
+
+-- [Last conversation] note: when the NPC last talked with the stranger, before this conversation
+local function lastConversationNote(npcName, history)
+    if not history.previousEnd then
+        return nil
+    end
+    return string.format('[Last conversation]\n%s last talked with the stranger %s, in %s.', npcName,
+        when.ago(history.previousEnd, core.getGameTime()), when.day(history.previousEnd))
 end
 
 -- Everything an actor carries, grouped by record id: list of { id, name, count }
@@ -700,8 +742,9 @@ local function onReply(id, response)
         reply = '*' .. turn.npcName .. ' says nothing.*'
     end
     local history = historyFor(turn.npc)
-    table.insert(history.turns, { role = 'user', text = turn.userText })
-    table.insert(history.turns, { role = 'model', text = reply })
+    local now = core.getGameTime()
+    table.insert(history.turns, { role = 'user', text = turn.userText, session = history.session, at = now })
+    table.insert(history.turns, { role = 'model', text = reply, session = history.session, at = now })
     if turn.streamed then
         llm.setDialogueResponse(reply)
         llm.endDialogueResponse()
@@ -783,6 +826,21 @@ startReply = function(turn)
     if sceneNote then
         notes[#notes + 1] = sceneNote
     end
+    local lastNote = lastConversationNote(npcName, history)
+    if lastNote then
+        notes[#notes + 1] = lastNote
+    end
+    -- Fights and deaths near the NPC lately
+    local cell = npc.cell
+    local nearbyNote = happenings.note(happened, npcName, {
+        cell = cell and cell.id,
+        exterior = cell and cell.isExterior or false,
+        x = npc.position.x,
+        y = npc.position.y,
+    }, core.getGameTime())
+    if nearbyNote then
+        notes[#notes + 1] = nearbyNote
+    end
     -- Real directions when the stranger asks the way
     local okWay, wayNote = pcall(directions.build, npc, self.object, userText)
     if okWay and wayNote then
@@ -849,8 +907,8 @@ startReply = function(turn)
         playerName = userName,
         scene = #notes > 0 and table.concat(notes, '\n\n') or nil,
         scenePosition = advancedSettings:get('scenePosition') or 'system',
-        history = history.turns,
-        userText = userText,
+        history = datedTurns(history.turns),
+        userText = openingLine(history, userText),
         limits = limits,
     })
     lastPrompt = text
@@ -933,6 +991,7 @@ local function startSummary(npc)
     for i = 1, count do
         turns[i] = history.turns[i]
     end
+    turns = datedTurns(turns)
     local npcName = types.NPC.record(npc).name
     local fingerprint = memory.fingerprint(history, count)
     local body = {
@@ -980,6 +1039,14 @@ local function onConversationClosed(npc)
     startSummary(npc)
 end
 
+-- Remembers when the conversation with `npc` ended, so the next one knows how long it has been
+local function markEnded(npc)
+    local history = npc and histories[npc.id]
+    if history then
+        history.lastEnd = core.getGameTime()
+    end
+end
+
 local function onUiModeChanged(data)
     if data.newMode == 'Dialogue' then
         local freshWindow = data.oldMode == nil
@@ -987,6 +1054,7 @@ local function onUiModeChanged(data)
             if dialogueNpc ~= data.arg then
                 cancelPending()
                 endConversation()
+                markEnded(dialogueNpc)
                 onConversationClosed(dialogueNpc)
                 freshWindow = true
             end
@@ -1006,8 +1074,11 @@ local function onUiModeChanged(data)
             blockedNpcs[dialogueNpc.id] = nil
             -- A fresh dialogue window starts with an empty history; everything saved so far can be recalled
             recalled = false
-            local history = histories[dialogueNpc.id]
-            earlierTurns = history and #history.turns or 0
+            local history = historyFor(dialogueNpc)
+            earlierTurns = #history.turns
+            -- A new conversation: turns from now on are told apart from earlier ones, with their date
+            history.session = (history.session or 0) + 1
+            history.previousEnd = history.lastEnd
             requestLocals(dialogueNpc)
             core.sendGlobalEvent('LLMGetFollowers', { player = self.object })
         end
@@ -1026,6 +1097,7 @@ local function onUiModeChanged(data)
         endConversation()
         local closed = dialogueNpc
         dialogueNpc = nil
+        markEnded(closed)
         onConversationClosed(closed)
     end
 end
@@ -1056,8 +1128,10 @@ local function onDialogueResponse(e)
                 break
             end
         end
-        table.insert(history.turns, { role = 'user', text = 'Tell me about ' .. record.name .. '.', topic = record.name })
-        table.insert(history.turns, { role = 'model', text = text })
+        local now = core.getGameTime()
+        table.insert(history.turns, { role = 'user', text = 'Tell me about ' .. record.name .. '.', topic = record.name,
+            session = history.session, at = now })
+        table.insert(history.turns, { role = 'model', text = text, session = history.session, at = now })
     end
 end
 
@@ -1080,7 +1154,8 @@ local function onSave()
         end
         for j = first, #history.turns do
             local turn = history.turns[j]
-            turns[#turns + 1] = { role = turn.role, text = turn.text, topic = turn.topic }
+            turns[#turns + 1] = { role = turn.role, text = turn.text, topic = turn.topic, session = turn.session,
+                at = turn.at }
         end
         local events = {}
         local allEvents = history.events or {}
@@ -1093,6 +1168,9 @@ local function onSave()
             events = events,
             summary = history.summary,
             lastUsed = history.lastUsed,
+            session = history.session,
+            lastEnd = history.lastEnd,
+            previousEnd = history.previousEnd,
         }
     end
     local now = core.getGameTime()
@@ -1103,7 +1181,8 @@ local function onSave()
             stillBlockedNpcs[id] = blockedNpcs[id]
         end
     end
-    return { version = SAVE_VERSION, histories = saved, blocked = stillBlocked, blockedNpcs = stillBlockedNpcs }
+    return { version = SAVE_VERSION, histories = saved, blocked = stillBlocked, blockedNpcs = stillBlockedNpcs,
+        happened = happened }
 end
 
 local function onLoad(data)
@@ -1111,6 +1190,7 @@ local function onLoad(data)
     if data and data.version == SAVE_VERSION and data.histories then
         histories = data.histories
     end
+    happened = (data and data.happened) or {}
     blocked = (data and data.blocked) or {}
     blockedNpcs = (data and data.blockedNpcs) or {}
     resendRefusals = true
@@ -1167,6 +1247,10 @@ return {
     },
     eventHandlers = {
         UiModeChanged = onUiModeChanged,
+        -- A fight or a death nearby, from scripts/llm/actor.lua
+        LLMHappened = function(event)
+            happenings.add(happened, event, core.getGameTime())
+        end,
         DialogueResponse = onDialogueResponse,
         DialogueAction = guarded('dialogue action', function(e)
             if not isEnabled() or not types.NPC.objectIsInstance(e.actor) then

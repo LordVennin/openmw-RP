@@ -26,8 +26,8 @@ end
 function M.prompt(template, npcName, previous, turns)
     local system = 'You keep the memory of ' .. npcName .. ', a person on Vvardenfell. Write what ' .. npcName
         .. ' remembers about the stranger and their dealings, from ' .. npcName .. '\'s point of view, in at most 5 '
-        .. 'short sentences. Keep names, promises, debts, items and quests. Use only facts from the text below; do not '
-        .. 'invent anything. Plain sentences, no lists, no emojis.'
+        .. 'short sentences. Keep names, promises, debts, items and quests, and when things happened. Use only facts '
+        .. 'from the text below; do not invent anything. Plain sentences, no lists, no emojis.'
     local lines = {}
     if previous and previous ~= '' then
         lines[#lines + 1] = 'What ' .. npcName .. ' already remembered:'
@@ -37,7 +37,14 @@ function M.prompt(template, npcName, previous, turns)
     lines[#lines + 1] = 'The conversation since then:'
     for _, turn in ipairs(turns) do
         local speaker = turn.role == 'user' and 'Stranger' or npcName
-        lines[#lines + 1] = speaker .. ': ' .. (turn.topic and ('(asks about ' .. turn.topic .. ')') or turn.text)
+        local text = turn.topic and ('(asks about ' .. turn.topic .. ')') or turn.text
+        -- A dated conversation heading ("[A later conversation, ...]") goes on its own line
+        local heading, rest = turn.text:match('^(%[[^%]\n]*%])\n(.*)$')
+        if heading then
+            lines[#lines + 1] = heading
+            text = turn.topic and text or rest
+        end
+        lines[#lines + 1] = speaker .. ': ' .. text
     end
     return template.systemPrefix .. system .. template.systemSuffix
         .. template.userPrefix .. table.concat(lines, '\n') .. template.userSuffix
