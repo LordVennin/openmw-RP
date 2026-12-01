@@ -129,6 +129,7 @@ set(BUILTIN_DATA_FILES
     scripts/llm/actions/check.lua
     scripts/llm/actions/faction.lua
     scripts/llm/actions/follow.lua
+    scripts/llm/actions/free.lua
     scripts/llm/actions/give.lua
     scripts/llm/actions/persuade.lua
     scripts/llm/actions/registry.lua
@@ -152,6 +153,7 @@ set(BUILTIN_DATA_FILES
     scripts/llm/sanitize.lua
     scripts/llm/scene.lua
     scripts/llm/settings.lua
+    scripts/llm/slaves.lua
     scripts/llm/templates.lua
     scripts/llm/when.lua
     l10n/LLMDialogue/en.yaml
