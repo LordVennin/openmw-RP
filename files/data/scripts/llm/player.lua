@@ -1184,7 +1184,7 @@ local function onSave()
         end
     end
     return { version = SAVE_VERSION, histories = saved, blocked = stillBlocked, blockedNpcs = stillBlockedNpcs,
-        happened = happened }
+        happened = happened, slaveKeys = slaves.savedKeys() }
 end
 
 local function onLoad(data)
@@ -1195,6 +1195,7 @@ local function onLoad(data)
     happened = (data and data.happened) or {}
     blocked = (data and data.blocked) or {}
     blockedNpcs = (data and data.blockedNpcs) or {}
+    slaves.loadKeys(data and data.slaveKeys)
     resendRefusals = true
 end
 

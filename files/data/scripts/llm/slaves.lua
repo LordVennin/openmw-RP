@@ -53,11 +53,29 @@ local function isForNpc(info, npc)
     return cellName:lower():sub(1, #info.filterPlayerCell) == info.filterPlayerCell:lower()
 end
 
--- npc record id -> key item ids, built on first use
+-- npc record id -> key item ids. A line names its pen by the cell the NPC stands in, so the keys are learned in the
+-- pen and kept, also in the save: a slave led out of the pen still obeys the key after a reload. Morrowind never
+-- reuses an NPC record, so the record id is enough. Empty answers are not kept, so they are asked again in the pen.
 local keysCache = {}
 
--- The keys that free this NPC: the items the matching "go free" lines ask the player to carry. Empty for slaves
--- vanilla never offered a key to (Molag Mar's, for instance).
+-- Whether a "go free" question line offers to unlock the bracers. Lines that name a key without offering it
+-- (Tel Aruhn's "No, there is no escape. You'll have to talk to the slavemaster.") free no one.
+local function offersUnlock(info)
+    local script = info.resultScript
+    if not script then
+        return false
+    end
+    for rawLine in (script .. '\n'):gmatch('([^\r\n]*)\r?\n') do
+        local line = rawLine:lower():gsub('%s*;.*$', ''):gsub('^%s+', '')
+        if line:match('^choice[%s,:]') then
+            return true
+        end
+    end
+    return false
+end
+
+-- The keys that free this NPC: the items the matching "go free" lines ask the player to carry before offering to
+-- unlock the bracers. Empty for slaves vanilla never offers a key to (Molag Mar's, Tel Aruhn's).
 function M.keysFor(npc)
     local cacheKey = npc.recordId:lower()
     local cached = keysCache[cacheKey]
@@ -69,7 +87,7 @@ function M.keysFor(npc)
     if topic then
         local T = core.dialogue.CONDITION_TYPE
         for _, info in ipairs(topic.infos) do
-            if isForNpc(info, npc) then
+            if isForNpc(info, npc) and offersUnlock(info) then
                 for _, condition in ipairs(info.conditions or {}) do
                     local id = condition.recordId and condition.recordId:lower()
                     if id and condition.type == T.Item and not seen[id] then
@@ -80,8 +98,24 @@ function M.keysFor(npc)
             end
         end
     end
-    keysCache[cacheKey] = keys
+    if #keys > 0 then
+        keysCache[cacheKey] = keys
+    end
     return keys
+end
+
+-- The learned keys, for the player script's save
+function M.savedKeys()
+    return keysCache
+end
+
+function M.loadKeys(saved)
+    keysCache = {}
+    for id, keys in pairs(type(saved) == 'table' and saved or {}) do
+        if type(keys) == 'table' and #keys > 0 then
+            keysCache[id] = keys
+        end
+    end
 end
 
 -- Whether the player carries the key to this slave's bracers, as vanilla's "You have the key" lines test it
