@@ -25,6 +25,20 @@ end
 local followers = {}
 local followerCheckTimer = 0
 
+-- Slaves the mod has seen freed (by an AI conversation or by vanilla's own "go free" dialogue): npc record id ->
+-- true. The NPC's own slaveStatus variable is the real memory for slaves whose script declares it; this set also
+-- covers those who have no such variable (cattle of the Slave class), and answers before the first snapshot.
+-- Saved with the game.
+local freed = {}
+
+local function freedList()
+    local ids = {}
+    for id in pairs(freed) do
+        ids[#ids + 1] = id
+    end
+    return ids
+end
+
 local function homeOf(npc)
     local cell = npc.cell
     return { cellName = cell.isExterior and '' or cell.name, position = npc.position }
@@ -146,7 +160,14 @@ end
 
 -- The NPC's variables and the global ones, for the player script's dialogue filters
 local function sendVariables(player, npc)
-    player:sendEvent('LLMLocals', { npc = npc, vars = localVariables(npc), globals = globalVariables(player) })
+    local vars = localVariables(npc)
+    -- A slave whose own slaveStatus says freed is freed, whoever set them free (vanilla's window included)
+    if vars and vars.slavestatus == 3 then
+        freed[npc.recordId:lower()] = true
+    end
+    player:sendEvent('LLMLocals', {
+        npc = npc, vars = vars, globals = globalVariables(player), freed = freedList(),
+    })
 end
 
 -- A variable a result script changes without naming its owner (`set x to ...`): like vanilla, the speaker's own
@@ -302,11 +323,12 @@ return {
         onActorActive = applyDeferred,
         onUpdate = updateFollowers,
         onSave = function()
-            return { version = 2, deferred = deferred, followers = followers }
+            return { version = 2, deferred = deferred, followers = followers, freed = freed }
         end,
         onLoad = function(data)
             deferred = (data and data.deferred) or {}
             followers = (data and data.version == 2 and data.followers) or {}
+            freed = (data and data.version == 2 and data.freed) or {}
         end,
     },
     eventHandlers = {
@@ -322,6 +344,20 @@ return {
             end
             print(string.format('LLM handover: result script %s for %s', data.scriptRan and 'ran' or 'failed',
                 types.NPC.record(data.npc).name))
+            sendVariables(data.player, data.npc)
+            data.player:sendEvent('LLMTransferApplied', { ok = true, applied = applied })
+        end,
+        -- The player freed a slave in an AI conversation: the player script has already run the vanilla freedom
+        -- line's result script through the engine; when that failed (a Slave-class NPC whose script has no
+        -- slaveStatus, e.g. cattle), the parsed subset is applied instead. The freed set is the mod's own memory.
+        LLMFree = function(data)
+            local applied = { rewards = {} }
+            if not data.scriptRan and data.effects then
+                applied = applyEffects(data.player, data.npc, data.effects)
+            end
+            freed[data.npc.recordId:lower()] = true
+            print(string.format('LLM slaves: %s set free (result script %s)', types.NPC.record(data.npc).name,
+                data.scriptRan and 'ran' or 'failed'))
             sendVariables(data.player, data.npc)
             data.player:sendEvent('LLMTransferApplied', { ok = true, applied = applied })
         end,

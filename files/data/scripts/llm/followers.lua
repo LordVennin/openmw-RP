@@ -1,9 +1,11 @@
 -- Decides whether an NPC agrees to follow the player when asked in an AI conversation. The game decides, the model
--- only voices it. Liking the player is one path to yes; fear and authority are others, because in Morrowind people
--- often follow those they dislike. NPCs whose movement belongs to a quest are never taken over.
+-- only voices it. Liking the player is one path to yes; fear, authority and the slave key are others, because in
+-- Morrowind people often follow those they dislike. NPCs whose movement belongs to a quest are never taken over.
 
 local core = require('openmw.core')
 local types = require('openmw.types')
+
+local slaves = require('scripts.llm.slaves')
 
 local M = {}
 
@@ -81,13 +83,16 @@ function M.outranks(player, npc)
 end
 
 -- The decision itself, from facts only (no game API, so it can be tested)
--- @param facts { questControlled, essential, coerced, outranks, disposition, hasJob }
+-- @param facts { questControlled, essential, slaveKey, coerced, outranks, disposition, hasJob }
 -- @return { agrees = bool, reason = string }
 function M.decide(facts)
     if facts.questControlled then
         return { agrees = false, reason = 'quest' }
     elseif facts.essential then
         return { agrees = false, reason = 'essential' }
+    elseif facts.slaveKey then
+        -- A slave whose bracers' key the player carries obeys the key, whatever they feel about the holder
+        return { agrees = true, reason = 'slave' }
     elseif facts.coerced then
         return { agrees = true, reason = 'afraid' }
     elseif facts.outranks then
@@ -113,6 +118,7 @@ function M.decideFor(npc, player, coerced)
         outranks = M.outranks(player, npc),
         disposition = types.NPC.getDisposition(npc, player),
         hasJob = M.hasJob(npc),
+        slaveKey = slaves.isSlave(npc) and not slaves.isFreed(npc) and slaves.holdsKey(player, npc),
     })
 end
 

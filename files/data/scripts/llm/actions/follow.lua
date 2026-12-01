@@ -8,6 +8,7 @@ local M = {}
 
 local reasons = {
     afraid = '%s agrees to follow the stranger, but only out of fear, and resents it.',
+    slave = '%s obeys the stranger: they hold the key to their bracers.',
     rank = '%s agrees to follow, because the stranger outranks them.',
     likes = '%s agrees to come along: they like the stranger.',
     quest = "%s can't come along: they have their own business to attend to right now.",

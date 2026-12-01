@@ -28,6 +28,7 @@ local registry = require('scripts.llm.actions.registry')
 local sanitize = require('scripts.llm.sanitize')
 local scene = require('scripts.llm.scene')
 local service = require('scripts.llm.actions.service')
+local slaves = require('scripts.llm.slaves')
 local templates = require('scripts.llm.templates')
 local when = require('scripts.llm.when')
 
@@ -529,6 +530,7 @@ local function checkContext(turn, kind, reply)
         turn.itemsInPlay = ctx.candidates
         local factionInfo = faction.forNpc()
         ctx.joinTopics, ctx.canAdvance = factionInfo.joinTopics, factionInfo.canAdvance
+        ctx.slave = slaves.status(turn.npc, self.object)
     else
         ctx.candidates = check.proposalCandidates(turn.userText, reply, inventoryItems(self.object),
             inventoryItems(turn.npc), turn.limits.actionCandidates)
@@ -1284,6 +1286,7 @@ return {
             if data.globals then
                 knowledge.setGlobals(data.globals)
             end
+            slaves.syncFreed(data.freed)
             if data.npc then
                 localsByNpc[data.npc.id] = data.vars
             end

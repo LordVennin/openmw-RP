@@ -22,6 +22,7 @@ M.modules = {
     require('scripts.llm.actions.give'),
     require('scripts.llm.actions.persuade'),
     require('scripts.llm.actions.follow'),
+    require('scripts.llm.actions.free'),
     require('scripts.llm.actions.service'),
     require('scripts.llm.actions.faction'),
 }

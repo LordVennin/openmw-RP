@@ -7,6 +7,7 @@ local core = require('openmw.core')
 local types = require('openmw.types')
 
 local budget = require('scripts.llm.budget')
+local slaves = require('scripts.llm.slaves')
 
 local M = {}
 
@@ -126,6 +127,21 @@ function M.facts(npc, player)
     lines[#lines + 1] = string.format('%s is a %s %s %s, found in %s on the island of Vvardenfell.', record.name,
         record.isMale and 'male' or 'female', race and race.name or 'mer', (class and class.name or 'commoner'):lower(),
         cellName(npc.cell))
+
+    -- The slave's bracers: who holds the key, and that being freed is remembered even though the record's class
+    -- stays Slave (vanilla never changes it)
+    if slaves.isSlave(npc) then
+        local him, his = record.isMale and 'him' or 'her', record.isMale and 'his' or 'her'
+        if slaves.isFreed(npc) then
+            lines[#lines + 1] = he .. ' is no longer a slave: the stranger set ' .. him .. ' free.'
+        elseif player and slaves.holdsKey(player, npc) then
+            lines[#lines + 1] = 'The stranger holds the key to ' .. his .. ' slave bracers, and ' .. he:lower()
+                .. ' is theirs to command.'
+        else
+            lines[#lines + 1] = he .. ' wears a slave\'s bracers; only ' .. his .. ' master holds the key to free '
+                .. him .. '.'
+        end
+    end
 
     local ok, factions = pcall(types.NPC.getFactions, npc)
     for _, factionId in ipairs(ok and factions or {}) do

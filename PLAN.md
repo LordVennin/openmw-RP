@@ -90,6 +90,7 @@ Make "build unmodified OpenMW from source" phase zero: the codebase is large C++
   - [x] learning topics from AI replies (vanilla's rule, run by the engine)
   - [x] directions to real places and people in the area
   - [x] joining factions and advancing in rank (vanilla's own topics)
+  - [x] slaves: a Slave-class NPC obeys the stranger carrying their pen's key, and the free intent frees them with vanilla's own line (slaveStatus, FreedSlavesCounter, disposition)
 - [ ] Character content: more cards and lore.
   - [x] card system: cards add to the game's facts instead of replacing them, any field optional; cards and lore files are installed without being listed
   - [x] secret memberships stay secret: generated cards describe the Blades, Dark Brotherhood, Twin Lamps, Talos Cult, Sixth House and vampire clans as secrets the NPC denies, unless the player is a fellow member in good standing (`factionModes` in `generated.lua`). The record's hidden flag only keeps a faction off the player's stats menu, so it no longer decides: Skaal is shown, other hidden factions (mod bookkeeping) are left out.
@@ -221,6 +222,11 @@ So asking to join or advance opens that vanilla topic in the window (`openmw.llm
 - **Live test:** all 7 join, advance and none lines were classified right (43 of 45 overall).
 
 **Streaming replies** (the Stream Replies setting, off by default): the reply request asks llama-server to stream, and `llm.request(..., { stream = callback })` reads the server-sent events on the worker thread. Each frame, the callback gets the new event payloads, always before the request's final callback. The reply grows in the dialogue window through `llm.setDialogueResponse`, at most every 0.1 s. Each update is sanitized like the final reply, so speaker names and special tokens never flash on screen. The finished, trimmed reply then replaces it. Only the reply streams; the action checks are short JSON answers. If the server fails midway, the partial text stays visible but isn't remembered.
+
+**Slaves** (`scripts/llm/slaves.lua`, `scripts/llm/actions/free.lua`): vanilla marks slaves by class and locks each pen with its own key (`key_hlormarenslaves_01` and the like), and the "go free" topic names both: its question lines carry an `Item` condition on the key of their place, and its answer lines carry the result script that frees the speaker. The mod reads those lines rather than hard-coding them.
+- **Obedience:** a Slave-class NPC whose key the player carries agrees to follow for the reason `slave` (after quest and essential, before fear and rank), whatever their disposition.
+- **Freeing:** the `free` intent, offered only while the player holds the key and the NPC is not yet freed, runs the matching vanilla freedom line's result script through `openmw.llm.runResultScript`: `slaveStatus`, the `FreedSlavesCounter` the Twin Lamps watch, disposition and any extras (Eleedal-Lei takes back his own key) are vanilla's own. A script the engine cannot run (cattle of the Slave class declare no `slaveStatus`) falls back to the parsed subset.
+- **Afterwards:** the freed slave stops obeying the key, and the card says "He is no longer a slave: the stranger set him free." The record's class stays Slave (vanilla never changes it, and OpenMW Lua cannot override a static record). The freed set is kept in the save; slaves freed through vanilla's own window are picked up from their `slaveStatus` variable.
 
 ## Phase 2.5: the bundled server
 
