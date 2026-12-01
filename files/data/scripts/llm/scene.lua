@@ -255,7 +255,7 @@ local function strangerLine(player)
     if hurt then
         parts[#parts + 1] = hurt
     end
-    local line = 'The stranger: ' .. table.concat(parts, ', ') .. '.'
+    local line = 'The stranger (' .. record.name .. '): ' .. table.concat(parts, ', ') .. '.'
     local factions = factionsOf(player)
     if #factions > 0 then
         line = line .. ' Member of ' .. joinList(factions) .. '.'

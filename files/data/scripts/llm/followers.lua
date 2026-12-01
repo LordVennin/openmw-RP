@@ -86,13 +86,15 @@ end
 -- @param facts { questControlled, essential, slaveKey, coerced, outranks, disposition, hasJob }
 -- @return { agrees = bool, reason = string }
 function M.decide(facts)
-    if facts.questControlled then
+    if facts.slaveKey then
+        -- A slave whose bracers' key the player carries obeys the key, whatever they feel about the holder. This
+        -- outranks quest control on purpose: slaveScript itself moves slaves with AIFollow, so every slave would
+        -- otherwise count as quest-controlled, and vanilla lets the master (the buyer) command them regardless
+        return { agrees = true, reason = 'slave' }
+    elseif facts.questControlled then
         return { agrees = false, reason = 'quest' }
     elseif facts.essential then
         return { agrees = false, reason = 'essential' }
-    elseif facts.slaveKey then
-        -- A slave whose bracers' key the player carries obeys the key, whatever they feel about the holder
-        return { agrees = true, reason = 'slave' }
     elseif facts.coerced then
         return { agrees = true, reason = 'afraid' }
     elseif facts.outranks then
