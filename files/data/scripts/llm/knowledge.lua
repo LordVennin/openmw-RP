@@ -5,10 +5,10 @@
 --   3. the NPC's other personal topics (topics with lines written specifically for them).
 --
 -- Vanilla picks the first response whose filters and conditions all pass. Lua can evaluate most of them.
--- The speaker's mwscript variables come from a snapshot taken by the global script (scripts/llm/global.lua).
--- Lines gated on things a player script can't read (global variables, death counts, or local variables when no
--- snapshot is available) are skipped: they almost always mark a later quest state, so skipping them falls
--- through to the line the NPC would say now.
+-- The speaker's mwscript variables and the global variables come from snapshots taken by the global script
+-- (scripts/llm/global.lua) when the conversation starts. Lines gated on things a player script can't read (death
+-- counts, or variables when no snapshot is available) are skipped: they almost always mark a later quest state, so
+-- skipping them falls through to the line the NPC would say now.
 
 local core = require('openmw.core')
 local types = require('openmw.types')
@@ -18,6 +18,8 @@ local budget = require('scripts.llm.budget')
 local M = {}
 
 local topicIndex = nil
+-- Global variables (lower-case names) as last reported by the global script, or nil before the first report
+local globals = nil
 -- npc record id -> list of topic records that have lines written for that NPC
 local personalIndex = nil
 
@@ -133,8 +135,15 @@ local function conditionPasses(condition, ctx)
             return false
         end
         value = current
-    elseif t == T.Global or t == T.Dead then
-        return false -- global variables and death counts aren't readable here
+    elseif t == T.Global then
+        -- Most often Random100 (vanilla's Main script rolls it every frame) and PCRace
+        local current = ctx.globals and ctx.globals[lower(condition.variableName)]
+        if current == nil then
+            return false
+        end
+        value = current
+    elseif t == T.Dead then
+        return false -- death counts aren't readable here
     elseif t == T.Journal then
         local quest = types.Player.quests(ctx.player)[id]
         value = quest and quest.stage or 0
@@ -269,6 +278,11 @@ function M.responseFor(topicId, ctx)
     return nil
 end
 
+-- @param vars global variables (lower-case names), from the global script's snapshot
+function M.setGlobals(vars)
+    globals = vars
+end
+
 -- Everything the filters need to know about the speaker and the player.
 -- @param locals the speaker's mwscript variables (lower-case names), or nil if unknown
 -- @param ignoreChoice true to let lines behind a vanilla choice pass
@@ -279,6 +293,7 @@ function M.newContext(npc, player, locals, ignoreChoice)
         npcRecord = types.NPC.record(npc),
         playerRecord = types.NPC.record(player),
         locals = locals,
+        globals = globals,
         ignoreChoice = ignoreChoice,
     }
     local ok, disposition = pcall(types.NPC.getDisposition, npc, player)

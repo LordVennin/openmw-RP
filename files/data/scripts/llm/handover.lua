@@ -5,7 +5,7 @@
 -- line's own result script (openmw.llm.runResultScript), so the effects are vanilla's, from vanilla's interpreter.
 -- Its `player->removeitem` for the handed-over item is stripped first: the mod has already moved the item.
 -- The script text comes with a parse of the same script (`parseResultScript`), which keeps a safe subset of it:
--- journal entries, the NPC's own local variables, disposition changes (the speaker's and other NPCs'), item
+-- journal entries, variables set without an owner (the NPC's own, or a global like FreedSlavesCounter), disposition changes (the speaker's and other NPCs'), item
 -- rewards to the player and faction reputation. That subset is what the reply prompt is told, what the notices
 -- list, and what is applied when the script cannot run: it contains `choice` or `goodbye`, or the engine refused.
 
@@ -63,7 +63,7 @@ local function findOverride(npc, player, itemId)
             and (hook.transfer == nil or hook.transfer == 'player_to_npc') then
             local below = hook.requireQuestBelow
             if not below or questStage(player, below.quest) < below.stage then
-                local effects = { locals = {}, others = {}, rewards = {}, factionRep = {}, text = nil }
+                local effects = { locals = {}, increments = {}, others = {}, rewards = {}, factionRep = {}, text = nil }
                 if type(hook.journal) == 'table' then
                     effects.journal = { quest = hook.journal.quest:lower(), stage = hook.journal.stage }
                 end
@@ -116,21 +116,28 @@ local function buildIndex()
 end
 
 -- Extracts the safe commands from a vanilla result script.
--- @return { journal = { quest, stage } or nil, locals = { name = number }, disposition = number or nil,
+-- @return { journal = { quest, stage } or nil, locals = { name = number }, increments = { name = number },
+--           disposition = number or nil,
 --           others = { npc record id = disposition change }, rewards = list of { id, count },
 --           factionRep = list of { amount, faction or nil for the speaker's faction } }
 function M.parseResultScript(script)
-    local effects = { locals = {}, others = {}, rewards = {}, factionRep = {} }
+    local effects = { locals = {}, increments = {}, others = {}, rewards = {}, factionRep = {} }
     for rawLine in (script .. '\n'):gmatch('([^\r\n]*)\r?\n') do
         local line = rawLine:gsub(';.*$', ''):gsub('^%s+', ''):gsub('%s+$', ''):lower()
         local quest, stage = line:match('^journal%s*,?%s*"?([%w_]+)"?%s*,?%s*(%-?%d+)$')
         if quest then
             effects.journal = { quest = quest, stage = tonumber(stage) }
         end
-        -- Only the speaker's own variables: no "object->" prefix and no "script.variable"
+        -- Variables without an owner: no "object->" prefix and no "script.variable". The global script applies them
+        -- to the speaker's own variable when their script declares it, otherwise to the global variable.
         local name, value = line:match('^set%s+([%w_]+)%s+to%s+(%-?%d+%.?%d*)$')
         if name then
             effects.locals[name] = tonumber(value)
+        end
+        -- Counters: set x to x + 1, set x to ( x - 2 )
+        local counter, sign, step = line:match('^set%s+([%w_]+)%s+to%s+%(?%s*[%w_]+%s*([%+%-])%s*(%d+%.?%d*)%s*%)?$')
+        if counter and line:match('^set%s+[%w_]+%s+to%s+%(?%s*([%w_]+)') == counter then
+            effects.increments[counter] = (effects.increments[counter] or 0) + (sign == '-' and -1 or 1) * tonumber(step)
         end
         local delta = line:match('^moddisposition%s*,?%s*(%-?%d+)$')
         if delta then
@@ -231,6 +238,7 @@ end
 
 local function hasEffects(effects)
     return effects.journal ~= nil or effects.disposition ~= nil or next(effects.locals) ~= nil
+        or next(effects.increments or {}) ~= nil
         or next(effects.others) ~= nil or #effects.rewards > 0 or #effects.factionRep > 0
 end
 

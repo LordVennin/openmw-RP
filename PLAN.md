@@ -129,7 +129,7 @@ The player talks to any NPC in their own words from the vanilla dialogue window.
 
 **Quest effects without per-quest code:** `handover.lua` finds the NPC's vanilla dialogue line whose result script takes the given item from the player. 440 such lines exist in Morrowind.esm. The engine runs that line's own script with the NPC as the speaker (`openmw.llm.runResultScript`, a thin binding over the dialogue manager's own `executeScript`), so the effects are vanilla's, from vanilla's interpreter: journal entries, the NPC's script variables, disposition, rewards, faction reputation, and what the first version dropped (`AddTopic`, `PCRaiseRank`, `SetFight`, global variables, `if` blocks). The line's `player->removeitem` for the handed-over item is stripped from the text first, since the mod has already moved it, and the turn waits for the script and the NPC's fresh variables before the reply. A script that asks the player something (`choice`) or says `goodbye` would answer into the mod's own choices or close the window, so those lines, and any line whose script the engine cannot run, fall back to a parsed subset of it:
 - journal entries;
-- the NPC's own variables;
+- variables set without an owner (`set x to 5`, `set x to x + 1`): the NPC's own if their script declares it, otherwise the global (e.g. `FreedSlavesCounter`);
 - disposition, the NPC's own and other NPCs' (deferred until that NPC is loaded);
 - item rewards;
 - faction reputation.

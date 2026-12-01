@@ -1281,6 +1281,9 @@ return {
             end
         end,
         LLMLocals = function(data)
+            if data.globals then
+                knowledge.setGlobals(data.globals)
+            end
             if data.npc then
                 localsByNpc[data.npc.id] = data.vars
             end

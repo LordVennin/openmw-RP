@@ -1,5 +1,5 @@
 -- Global half of AI dialogue: applies validated item exchanges, quest effects, persuasion and followers, which
--- player scripts can't do, and reads NPCs' mwscript variables for the dialogue filters.
+-- player scripts can't do, and reads NPCs' mwscript variables and the global variables for the dialogue filters.
 
 local types = require('openmw.types')
 local world = require('openmw.world')
@@ -132,6 +132,52 @@ local function localVariables(npc)
     return vars
 end
 
+local function globalVariables(player)
+    local ok, store = pcall(world.mwscript.getGlobalVariables, player)
+    if not ok or not store then
+        return nil
+    end
+    local vars = {}
+    for name, value in pairs(store) do
+        vars[name:lower()] = value
+    end
+    return vars
+end
+
+-- The NPC's variables and the global ones, for the player script's dialogue filters
+local function sendVariables(player, npc)
+    player:sendEvent('LLMLocals', { npc = npc, vars = localVariables(npc), globals = globalVariables(player) })
+end
+
+-- A variable a result script changes without naming its owner (`set x to ...`): like vanilla, the speaker's own
+-- variable if their script declares one, otherwise the global. `change(current) -> new` gives the new value.
+-- @return 'local', 'global', or nil when neither exists
+local function changeVariable(player, npc, name, change)
+    local ok, script = pcall(world.mwscript.getLocalScript, npc)
+    if ok and script then
+        local found, current = pcall(function()
+            return script.variables[name]
+        end)
+        if found and current ~= nil and pcall(function()
+            script.variables[name] = change(current)
+        end) then
+            return 'local'
+        end
+    end
+    local okStore, store = pcall(world.mwscript.getGlobalVariables, player)
+    if okStore and store then
+        local found, current = pcall(function()
+            return store[name]
+        end)
+        if found and current ~= nil and pcall(function()
+            store[name] = change(current)
+        end) then
+            return 'global'
+        end
+    end
+    return nil
+end
+
 local function applyEffects(player, npc, effects)
     local applied = {}
     if effects.journal then
@@ -141,18 +187,23 @@ local function applyEffects(player, npc, effects)
             applied.journal = true
         end
     end
-    if effects.locals and next(effects.locals) then
-        local ok, script = pcall(world.mwscript.getLocalScript, npc)
-        if ok and script then
-            for name, value in pairs(effects.locals) do
-                local set = pcall(function()
-                    script.variables[name] = value
-                end)
-                if set then
-                    applied.locals = true
-                end
-            end
+    -- `set x to 5` and `set x to x + 1` (e.g. FreedSlavesCounter, ThreadsWebspinner)
+    local function record(where)
+        if where == 'local' then
+            applied.locals = true
+        elseif where == 'global' then
+            applied.globals = true
         end
+    end
+    for name, value in pairs(effects.locals or {}) do
+        record(changeVariable(player, npc, name, function()
+            return value
+        end))
+    end
+    for name, delta in pairs(effects.increments or {}) do
+        record(changeVariable(player, npc, name, function(current)
+            return current + delta
+        end))
     end
     if effects.disposition then
         local delta = clampDisposition(effects.disposition)
@@ -231,9 +282,10 @@ local function onApplyTransfer(data)
                 else
                     result.applied = applyEffects(player, npc, data.effects)
                     print(string.format('LLM handover: %s gave %s to %s; vanilla line "%s" -> journal=%s locals=%s '
-                        .. 'disposition=%s others=%s rewards=%d factionRep=%s', types.NPC.record(player).name, data.item,
+                        .. 'globals=%s disposition=%s others=%s rewards=%d factionRep=%s', types.NPC.record(player).name, data.item,
                         types.NPC.record(npc).name, tostring(data.effects.text), tostring(result.applied.journal),
-                        tostring(result.applied.locals), tostring(result.applied.disposition),
+                        tostring(result.applied.locals), tostring(result.applied.globals),
+                        tostring(result.applied.disposition),
                         tostring(result.applied.others), #result.applied.rewards, tostring(result.applied.factionRep)))
                 end
             end
@@ -242,7 +294,7 @@ local function onApplyTransfer(data)
         end
     end
     player:sendEvent('LLMTransferApplied', result)
-    player:sendEvent('LLMLocals', { npc = npc, vars = localVariables(npc) })
+    sendVariables(player, npc)
 end
 
 return {
@@ -270,11 +322,11 @@ return {
             end
             print(string.format('LLM handover: result script %s for %s', data.scriptRan and 'ran' or 'failed',
                 types.NPC.record(data.npc).name))
-            data.player:sendEvent('LLMLocals', { npc = data.npc, vars = localVariables(data.npc) })
+            sendVariables(data.player, data.npc)
             data.player:sendEvent('LLMTransferApplied', { ok = true, applied = applied })
         end,
         LLMGetLocals = function(data)
-            data.player:sendEvent('LLMLocals', { npc = data.npc, vars = localVariables(data.npc) })
+            sendVariables(data.player, data.npc)
         end,
         LLMSetLocals = function(data)
             applyEffects(data.player, data.npc, { locals = data.locals })
