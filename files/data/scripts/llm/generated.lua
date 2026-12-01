@@ -135,8 +135,9 @@ function M.facts(npc, player)
         if slaves.isFreed(npc) then
             lines[#lines + 1] = he .. ' is no longer a slave: the stranger set ' .. him .. ' free.'
         elseif player and slaves.holdsKey(player, npc) then
-            lines[#lines + 1] = 'The stranger holds the key to ' .. his .. ' slave bracers, and ' .. he:lower()
-                .. ' is theirs to command: ' .. he:lower() .. ' obeys what the stranger orders.'
+            -- The stranger is the master: players often say "your master wants..." of themselves
+            lines[#lines + 1] = 'The stranger holds the key to ' .. his .. ' slave bracers: the stranger is ' .. his
+                .. ' master now, and "master" always means the stranger. ' .. he .. ' obeys what the stranger orders.'
         else
             lines[#lines + 1] = he .. ' wears a slave\'s bracers; only ' .. his .. ' master holds the key to free '
                 .. him .. '.'

@@ -22,6 +22,7 @@ local json = require('scripts.llm.json')
 local knowledge = require('scripts.llm.knowledge')
 local lorebook = require('scripts.llm.lorebook')
 local memory = require('scripts.llm.memory')
+local orders = require('scripts.llm.orders')
 local persuade = require('scripts.llm.actions.persuade')
 local prompt = require('scripts.llm.prompt')
 local registry = require('scripts.llm.actions.registry')
@@ -65,6 +66,9 @@ local lastPrompt = nil
 local conversation = nil
 -- Followers as last reported by the global script: npc id -> { npc, state, reason }
 local followerStates = {}
+-- Orders the player gave in the open conversation (scripts/llm/actions/orders.lua): sent to the global script when
+-- the dialogue window closes, because the game is paused while it is open
+local pendingOrders = {}
 -- NPCs who refuse to talk to the player until a game time: npc id -> game time (seconds)
 local blocked = {}
 -- The same NPCs as game objects: the engine refuses their conversations itself (openmw.llm.setTalkRefusal), so the
@@ -164,17 +168,26 @@ local function lastConversationNote(npcName, history)
 end
 
 -- Everything an actor carries, grouped by record id: list of { id, name, count }
-local function inventoryItems(actor)
+-- What an actor carries, by record. What they wear or hold is left out unless `withWorn`: the player's own worn
+-- things never change hands, and an NPC's only when they share gear (sharesGear).
+local function inventoryItems(actor, withWorn)
     local items, byId = {}, {}
+    local worn = {}
+    local okEquip, equipment = pcall(types.Actor.getEquipment, actor)
+    for _, item in pairs((not withWorn and okEquip) and equipment or {}) do
+        worn[item.id] = true
+    end
     for _, item in ipairs(types.Actor.inventory(actor):getAll()) do
-        local entry = byId[item.recordId]
-        if not entry then
-            local ok, record = pcall(item.type.record, item)
-            entry = { id = item.recordId, name = ok and record and record.name or item.recordId, count = 0 }
-            byId[item.recordId] = entry
-            items[#items + 1] = entry
+        if not worn[item.id] then
+            local entry = byId[item.recordId]
+            if not entry then
+                local ok, record = pcall(item.type.record, item)
+                entry = { id = item.recordId, name = ok and record and record.name or item.recordId, count = 0 }
+                byId[item.recordId] = entry
+                items[#items + 1] = entry
+            end
+            entry.count = entry.count + item.count
         end
-        entry.count = entry.count + item.count
     end
     return items
 end
@@ -356,6 +369,17 @@ local function followerState(npc)
     return entry and entry.state or nil
 end
 
+-- Whether the player may take what this NPC wears, as vanilla's companion share allows: a follower, or a vanilla
+-- companion (their script's `companion` variable is 1). The global script's sharesGear decides the same way.
+local function sharesGear(npc)
+    local state = followerState(npc)
+    if state == 'following' or state == 'waiting' then
+        return true
+    end
+    local vars = localsByNpc[npc.id]
+    return vars ~= nil and vars.companion == 1
+end
+
 local function setFollowerState(npc, state, reason)
     if state then
         followerStates[npc.id] = { npc = npc, state = state, reason = reason }
@@ -392,7 +416,22 @@ local game = {
     finishTurn = function()
         finishTurn()
     end,
+    followerState = function(npc)
+        return followerState(npc)
+    end,
 }
+-- npc id -> true for everyone travelling with the player
+function game.followerIds()
+    local ids = {}
+    for id in pairs(followerStates) do
+        ids[id] = true
+    end
+    return ids
+end
+-- An order to carry out once the dialogue window closes
+function game.queueOrder(order)
+    pendingOrders[#pendingOrders + 1] = order
+end
 -- A line for the [What just happened] note of this turn's reply
 function game.happened(turn, line)
     turn.happened = turn.happened or {}
@@ -531,9 +570,25 @@ local function checkContext(turn, kind, reply)
         local factionInfo = faction.forNpc()
         ctx.joinTopics, ctx.canAdvance = factionInfo.joinTopics, factionInfo.canAdvance
         ctx.slave = slaves.status(turn.npc, self.object)
+        -- Attack and steal are only offered when this NPC could agree, and only for what the player named
+        local okOrder, orderable = pcall(orders.orderable, turn.npc, self.object, ctx.followerState)
+        ctx.orderable = okOrder and orderable == true
+        if not okOrder then
+            print('LLM orders: ' .. tostring(orderable))
+        end
+        if ctx.orderable then
+            local texts = { turn.userText, ctx.playerLastLine }
+            local okTargets, targets = pcall(orders.attackTargets, turn.npc, self.object, turn.limits.sceneRadius)
+            ctx.targets = okTargets and check.targetCandidates(texts, targets, turn.limits.actionCandidates) or {}
+            local okLoot, sources = pcall(orders.lootSources, turn.npc, self.object, turn.limits.sceneRadius)
+            ctx.loot = okLoot and check.lootCandidates(texts, sources, turn.limits.actionCandidates) or {}
+            if not okTargets or not okLoot then
+                print('LLM orders: ' .. tostring(not okTargets and targets or sources))
+            end
+        end
     else
         ctx.candidates = check.proposalCandidates(turn.userText, reply, inventoryItems(self.object),
-            inventoryItems(turn.npc), turn.limits.actionCandidates)
+            inventoryItems(turn.npc, sharesGear(turn.npc)), turn.limits.actionCandidates)
     end
     return ctx
 end
@@ -1099,6 +1154,21 @@ local function onUiModeChanged(data)
         endConversation()
         local closed = dialogueNpc
         dialogueNpc = nil
+        -- The game runs again: the orders given in the conversation are carried out now
+        for _, order in ipairs(pendingOrders) do
+            core.sendGlobalEvent('LLMOrder', {
+                player = self.object,
+                npc = order.npc,
+                kind = order.kind,
+                target = order.target,
+                targetName = order.targetName,
+                creature = order.creature,
+                loot = order.loot,
+                followers = game.followerIds(),
+                wasFollowing = followerState(order.npc) == 'following',
+            })
+        end
+        pendingOrders = {}
         markEnded(closed)
         onConversationClosed(closed)
     end
@@ -1194,6 +1264,7 @@ local function onLoad(data)
     end
     happened = (data and data.happened) or {}
     blocked = (data and data.blocked) or {}
+    pendingOrders = {}
     blockedNpcs = (data and data.blockedNpcs) or {}
     slaves.loadKeys(data and data.slaveKeys)
     resendRefusals = true
@@ -1251,6 +1322,16 @@ return {
     eventHandlers = {
         UiModeChanged = onUiModeChanged,
         -- A fight or a death nearby, from scripts/llm/actor.lua
+        -- How an order went: the NPC remembers it, and the player is told
+        LLMOrderResult = function(data)
+            if not data.npc then
+                return
+            end
+            game.historyEvent(data.npc, data.memory)
+            if data.notice then
+                ui.showMessage(l10n(data.notice, data.args or {}))
+            end
+        end,
         LLMHappened = function(event)
             happenings.add(happened, event, core.getGameTime())
         end,
@@ -1269,6 +1350,11 @@ return {
             end
         end),
         LLMTransferApplied = guarded('transfer result', function(result)
+            -- Armor or clothing changed hands: the NPC puts on the best of what they now carry, as in vanilla (what
+            -- they were given, or a replacement for what they handed over)
+            if result.ok and result.transfer and pending and llm.autoEquip then
+                llm.autoEquip(pending.npc)
+            end
             if pending and pending.stage == 'applying' and pending.onApplied then
                 local done = pending.onApplied
                 pending.onApplied = nil

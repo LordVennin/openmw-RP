@@ -131,6 +131,7 @@ set(BUILTIN_DATA_FILES
     scripts/llm/actions/follow.lua
     scripts/llm/actions/free.lua
     scripts/llm/actions/give.lua
+    scripts/llm/actions/orders.lua
     scripts/llm/actions/persuade.lua
     scripts/llm/actions/registry.lua
     scripts/llm/actions/service.lua
@@ -147,6 +148,8 @@ set(BUILTIN_DATA_FILES
     scripts/llm/lorebook.lua
     scripts/llm/memory.lua
     scripts/llm/npc.lua
+    scripts/llm/orders.lua
+    scripts/llm/pickpocket.lua
     scripts/llm/persuasion.lua
     scripts/llm/player.lua
     scripts/llm/prompt.lua

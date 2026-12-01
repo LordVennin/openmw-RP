@@ -23,6 +23,7 @@ M.modules = {
     require('scripts.llm.actions.persuade'),
     require('scripts.llm.actions.follow'),
     require('scripts.llm.actions.free'),
+    require('scripts.llm.actions.orders'),
     require('scripts.llm.actions.service'),
     require('scripts.llm.actions.faction'),
 }
@@ -31,9 +32,45 @@ M.INTENT = 'intent'
 M.PROPOSAL = 'proposal'
 
 -- Answer fields an entry can use, in the order they appear in the schema
-local PARAM_ORDER = { 'item', 'count', 'service', 'faction' }
+local PARAM_ORDER = { 'item', 'count', 'service', 'faction', 'target', 'loot' }
+
+-- A param whose answer is the id of one of a list of candidates in ctx
+local function candidateParam(listField, heading, line, answerWords)
+    return {
+        context = function(ctx)
+            local lines = { heading(ctx) }
+            for _, c in ipairs(ctx[listField]) do
+                lines[#lines + 1] = c.id .. ' - ' .. line(c)
+            end
+            if #ctx[listField] == 0 then
+                lines[#lines + 1] = '(none)'
+            end
+            return lines
+        end,
+        answer = function(ctx, users)
+            return '"' .. answerWords .. '": its id or "none" (only for ' .. users .. ')'
+        end,
+        schema = function(ctx)
+            local ids = { check.jsonString('none') }
+            for _, c in ipairs(ctx[listField]) do
+                ids[#ids + 1] = check.jsonString(c.id)
+            end
+            return '{"enum":[' .. table.concat(ids, ',') .. ']}'
+        end,
+    }
+end
 
 local PARAMS = {
+    target = candidateParam('targets', function(ctx)
+        return 'People and creatures nearby who could be attacked (id - name):'
+    end, function(c)
+        return c.name .. (c.creature and ' (creature)' or '')
+    end, 'target'),
+    loot = candidateParam('loot', function(ctx)
+        return 'Things nearby that could be stolen (id - name - where):'
+    end, function(c)
+        return c.name .. ' - ' .. c.where
+    end, 'loot'),
     item = {
         context = function(ctx, kind)
             local lines

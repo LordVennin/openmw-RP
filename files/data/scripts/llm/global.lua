@@ -1,6 +1,7 @@
 -- Global half of AI dialogue: applies validated item exchanges, quest effects, persuasion and followers, which
 -- player scripts can't do, and reads NPCs' mwscript variables and the global variables for the dialogue filters.
 
+local I = require('openmw.interfaces')
 local types = require('openmw.types')
 local world = require('openmw.world')
 
@@ -114,15 +115,40 @@ local function itemName(recordId, inventory, object)
     return recordId
 end
 
--- Moves `count` items with `recordId` between two actors' inventories, across stacks
-local function moveItems(from, to, recordId, count)
-    local source = types.Actor.inventory(from)
-    if source:countOf(recordId) < count then
+-- The stacks of `recordId` an actor can hand over, and how many items they hold: what they carry, then, with
+-- `takeWorn`, what they wear or hold
+local function givableStacks(actor, recordId, takeWorn)
+    local worn = {}
+    local ok, equipment = pcall(types.Actor.getEquipment, actor)
+    for _, item in pairs(ok and equipment or {}) do
+        worn[item.id] = true
+    end
+    local stacks, wornStacks, total = {}, {}, 0
+    for _, stack in ipairs(types.Actor.inventory(actor):findAll(recordId)) do
+        if not worn[stack.id] then
+            stacks[#stacks + 1] = stack
+            total = total + stack.count
+        elseif takeWorn then
+            wornStacks[#wornStacks + 1] = stack
+        end
+    end
+    for _, stack in ipairs(wornStacks) do
+        stacks[#stacks + 1] = stack
+        total = total + stack.count
+    end
+    return stacks, total
+end
+
+-- Moves `count` items with `recordId` between two actors' inventories, across stacks. What `from` wears goes only
+-- with `takeWorn`, and last.
+local function moveItems(from, to, recordId, count, takeWorn)
+    local stacks, total = givableStacks(from, recordId, takeWorn)
+    if total < count then
         return false
     end
     local destination = types.Actor.inventory(to)
     local remaining = count
-    for _, stack in ipairs(source:findAll(recordId)) do
+    for _, stack in ipairs(stacks) do
         if remaining <= 0 then
             break
         end
@@ -277,6 +303,210 @@ local function applyEffects(player, npc, effects)
     return applied
 end
 
+-- Orders (scripts/llm/actions/orders.lua): the NPC carries them out (scripts/llm/npc.lua); here the items move and the
+-- crimes are reported. The engine only knows the player as an offender, which is the rule: the player takes the blame
+-- for an order, but only when someone saw it done.
+
+local function nameOf(object)
+    if not object then
+        return 'someone'
+    end
+    local ok, record = pcall(function()
+        return object.type.record(object)
+    end)
+    return ok and record and record.name or object.recordId
+end
+
+local function orderResult(player, npc, memory, notice, args)
+    player:sendEvent('LLMOrderResult', { npc = npc, memory = memory, notice = notice, args = args })
+end
+
+-- @param kind a types.Player.OFFENSE_TYPE name
+-- @param victim the NPC who knows about it (they report it whatever the distance), or nil
+local function reportCrime(player, kind, victim, options)
+    if victim and not types.NPC.objectIsInstance(victim) then
+        victim = nil
+    end
+    local ok, result = pcall(I.Crimes.commitCrime, player, {
+        type = types.Player.OFFENSE_TYPE[kind],
+        victim = victim,
+        victimAware = victim ~= nil,
+        arg = options and options.arg or nil,
+        faction = options and options.faction or nil,
+    })
+    if not ok then
+        print('LLM orders: could not report ' .. kind .. ': ' .. tostring(result))
+    end
+    print(string.format('LLM orders: %s reported (victim %s, seen %s)', kind, victim and victim.recordId or 'none',
+        tostring(ok and result and result.wasCrimeSeen)))
+end
+
+local function onOrder(data)
+    local npc = data.npc
+    if not npc or not npc:isValid() or types.Actor.isDead(npc) then
+        return
+    end
+    if not npc:hasScript('scripts/llm/npc.lua') then
+        npc:addScript('scripts/llm/npc.lua')
+    end
+    -- The player's companions never count as witnesses against them
+    local exclude = {}
+    for id in pairs(data.followers or {}) do
+        exclude[id] = true
+    end
+    for id in pairs(followers) do
+        exclude[id] = true
+    end
+    npc:sendEvent('LLMRunOrder', {
+        kind = data.kind,
+        player = data.player,
+        target = data.target,
+        targetName = data.targetName,
+        creature = data.creature,
+        loot = data.loot,
+        exclude = exclude,
+        tempFollow = not data.wasFollowing,
+    })
+    print(string.format('LLM orders: %s sets out to %s', types.NPC.record(npc).name, data.kind))
+end
+
+-- The item the order is after, where it still is: { item, count } or nil
+local function findLoot(loot)
+    local source = loot.object
+    if not source or not source:isValid() then
+        return nil
+    end
+    if loot.source == 'world' then
+        if source.count > 0 then
+            return { item = source, count = source.count }
+        end
+        return nil
+    end
+    local inventory, worn = nil, {}
+    if loot.source == 'container' then
+        inventory = types.Container.inventory(source)
+    else
+        inventory = types.Actor.inventory(source)
+        local ok, equipment = pcall(types.Actor.getEquipment, source)
+        for _, item in pairs(ok and equipment or {}) do
+            worn[item.id] = true
+        end
+    end
+    for _, item in ipairs(inventory:findAll(loot.recordId)) do
+        if not worn[item.id] then
+            local count = loot.recordId == GOLD_ID and math.min(item.count, MAX_GOLD) or 1
+            return { item = item, count = count }
+        end
+    end
+    return nil
+end
+
+local function itemValue(item, count)
+    local ok, record = pcall(item.type.record, item)
+    return (ok and record and record.value or 0) * count
+end
+
+local function onOrderSteal(data)
+    local player, npc, loot = data.player, data.npc, data.loot
+    local npcName = nameOf(npc)
+    if data.caught then
+        reportCrime(player, 'Pickpocket', loot.object)
+        npc:sendEvent('LLMOrderCarry', { ok = false })
+        orderResult(player, npc, string.format("%s tried to pick %s's pocket for the stranger, and was caught.", npcName,
+            nameOf(loot.object)), 'orderCaught', { name = npcName, victim = nameOf(loot.object) })
+        return
+    end
+    local found = findLoot(loot)
+    if not found then
+        npc:sendEvent('LLMOrderCarry', { ok = false })
+        orderResult(player, npc, string.format('%s went to steal the %s for the stranger, but it was gone.', npcName,
+            loot.name), 'orderFailed', { name = npcName, reason = 'it was gone' })
+        return
+    end
+    local value = itemValue(found.item, found.count)
+    local part = found.count < found.item.count and found.item:split(found.count) or found.item
+    part:moveInto(types.Actor.inventory(npc))
+    -- A crime only if it belonged to someone and someone saw it. The owner reports it as the victim; anyone else who
+    -- saw it reports it as theft in their own name, since the engine checks witnesses around the player, who may be
+    -- far away.
+    local witness = data.witness
+    local owned = loot.source == 'pocket' or loot.ownerId ~= nil or loot.ownerFaction ~= nil
+    local seen = witness ~= nil and owned
+    print(string.format('LLM orders: %s took the %s (%s, owner %s, witness %s)', npcName, loot.name, loot.source,
+        tostring(loot.ownerId or loot.ownerFaction), witness and witness.recordId or 'none'))
+    if seen then
+        local byOwner = witness == loot.owner or witness == loot.object
+        local kind = (loot.source == 'pocket' and byOwner) and 'Pickpocket' or 'Theft'
+        reportCrime(player, kind, byOwner and (loot.owner or loot.object) or witness, {
+            arg = value,
+            faction = loot.ownerFaction,
+        })
+    end
+    npc:sendEvent('LLMOrderCarry', {
+        ok = true,
+        carried = { recordId = loot.recordId, count = found.count, name = loot.name, seen = seen,
+            witnessName = seen and nameOf(witness) or nil },
+    })
+end
+
+local function onOrderHandover(data)
+    local player, npc, carried = data.player, data.npc, data.carried
+    local npcName = nameOf(npc)
+    if not carried or not npc:isValid() or types.Actor.isDead(npc)
+        or not moveItems(npc, player, carried.recordId, carried.count) then
+        return
+    end
+    local memory = string.format('%s stole the %s for the stranger and handed it over.', npcName, carried.name)
+    if carried.seen then
+        memory = string.format('%s stole the %s for the stranger and handed it over, but %s saw it.', npcName,
+            carried.name, carried.witnessName or 'someone')
+    end
+    orderResult(player, npc, memory, carried.seen and 'orderStolenSeen' or 'orderStolen',
+        { name = npcName, item = carried.name })
+end
+
+local function onOrderAttackDone(data)
+    local player, npc, victim = data.player, data.npc, data.victim
+    local npcName = nameOf(npc)
+    local targetName = data.targetName or nameOf(victim)
+    local isNpc = victim and victim:isValid() and types.NPC.objectIsInstance(victim)
+    if data.outcome == 'killed' then
+        -- Murder needs a witness: the victim can't tell anyone
+        if isNpc and data.thirdSeen then
+            reportCrime(player, 'Murder', nil)
+        end
+        orderResult(player, npc, string.format("%s killed %s on the stranger's orders.", npcName, targetName),
+            'orderKilled', { name = npcName, target = targetName })
+        return
+    end
+    -- Still alive: the victim knows who sent the attacker
+    if isNpc and not types.Actor.isDead(victim) then
+        reportCrime(player, 'Assault', victim)
+    end
+    orderResult(player, npc, string.format("%s attacked %s on the stranger's orders.", npcName, targetName),
+        'orderAttacked', { name = npcName, target = targetName })
+end
+
+local function onOrderFailed(data)
+    local npcName = nameOf(data.npc)
+    local what = data.kind == 'attack' and ('attack ' .. (data.targetName or 'someone'))
+        or ('steal ' .. (data.lootName or 'something'))
+    orderResult(data.player, data.npc, string.format('%s set out to %s for the stranger, but %s.', npcName, what,
+        data.reason), 'orderFailed', { name = npcName, reason = data.reason })
+end
+
+-- Whether the player may take what this NPC wears, as vanilla's companion share allows: someone following the player
+-- through the mod, or a vanilla companion (their script's `companion` variable is 1). Otherwise gear a follower put
+-- on could only be had back by killing them. scripts/llm/player.lua sharesGear offers the same items.
+local function sharesGear(npc)
+    local entry = followers[npc.id]
+    if entry and (entry.state == 'following' or entry.state == 'waiting') then
+        return true
+    end
+    local vars = localVariables(npc)
+    return vars ~= nil and vars.companion == 1
+end
+
 local function onApplyTransfer(data)
     local player, npc = data.player, data.npc
     local result = { transfer = data.transfer, item = data.item, count = data.count, ok = false }
@@ -290,7 +520,7 @@ local function onApplyTransfer(data)
         result.error = 'invalid request'
     else
         result.name = itemName(data.item, types.Actor.inventory(from))
-        if moveItems(from, to, data.item, count) then
+        if moveItems(from, to, data.item, count, from == npc and sharesGear(npc)) then
             result.ok = true
             result.count = count
             if data.effects then
@@ -386,6 +616,11 @@ return {
             npc:sendEvent('LLMModAI', { fight = data.fight, flee = data.flee })
         end,
         LLMFollow = startFollowing,
+        LLMOrder = onOrder,
+        LLMOrderSteal = onOrderSteal,
+        LLMOrderHandover = onOrderHandover,
+        LLMOrderAttackDone = onOrderAttackDone,
+        LLMOrderFailed = onOrderFailed,
         LLMWait = wait,
         LLMDismiss = dismiss,
         LLMGetFollowers = function(data)

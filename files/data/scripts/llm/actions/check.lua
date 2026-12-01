@@ -51,6 +51,156 @@ local function mentionScore(name, haystack)
     return score
 end
 
+-- Gives each entry a unique `id` for a check's enum: `base` lower-cased, then "#2", "#3"... for repeats
+local function assignIds(entries, base)
+    local used = {}
+    for _, entry in ipairs(entries) do
+        local id = base(entry):lower():gsub('[%c"\\]', '')
+        local n = (used[id] or 0) + 1
+        used[id] = n
+        entry.id = n > 1 and (id .. '#' .. n) or id
+    end
+end
+
+local function bestFirst(list, limit)
+    table.sort(list, function(a, b)
+        if a.score ~= b.score then
+            return a.score > b.score
+        end
+        return a.order < b.order
+    end)
+    while #list > limit do
+        table.remove(list)
+    end
+    return list
+end
+
+-- People and creatures named in the player's line, for an order to attack one of them
+-- @param texts the player's line (and the exchange before it)
+-- @param actors list of { object, name, creature } (scripts/llm/orders.lua attackTargets), closest first
+-- @return the named ones, best mention first, each with an `id`
+function M.targetCandidates(texts, actors, limit)
+    local haystack = table.concat(texts, '\n'):lower()
+    local found = {}
+    for i, actor in ipairs(actors) do
+        local score = actor.name and mentionScore(actor.name, haystack) or 0
+        if score > 0 then
+            actor.score, actor.order = score, i
+            found[#found + 1] = actor
+        end
+    end
+    assignIds(found, function(actor)
+        return actor.object.recordId
+    end)
+    return bestFirst(found, limit or 8)
+end
+
+-- Words for a kind of thing someone carries (scripts/llm/orders.lua itemKind), for "steal her ring"
+M.KIND_WORDS = {
+    gold = coinWords,
+    ring = { 'ring', 'rings' },
+    amulet = { 'amulet', 'amulets', 'necklace', 'pendant' },
+    potion = { 'potion', 'potions', 'drink', 'flask' },
+    scroll = { 'scroll', 'scrolls' },
+    book = { 'book', 'books', 'journal', 'diary' },
+    key = { 'key', 'keys' },
+    weapon = { 'weapon', 'weapons', 'blade', 'dagger', 'knife', 'sword' },
+    ingredient = { 'ingredient', 'ingredients', 'herb', 'herbs' },
+}
+local KIND_ORDER = { 'gold', 'ring', 'amulet', 'potion', 'scroll', 'book', 'key', 'weapon', 'ingredient' }
+-- Words that ask for a pickpocket without naming a person, when only one person is near enough to mean
+local pocketWords = { 'pocket', 'pockets', 'pickpocket', 'purse', 'pouch', 'lift', 'pinch' }
+
+local function mentionsAny(haystack, list)
+    for _, word in ipairs(list) do
+        if containsWord(haystack, word) then
+            return true
+        end
+    end
+    return false
+end
+
+-- The kind of thing the line asks for that this person carries, or nil
+local function askedKind(haystack, kinds)
+    for _, kind in ipairs(KIND_ORDER) do
+        if kinds[kind] and mentionsAny(haystack, M.KIND_WORDS[kind]) then
+            return kind
+        end
+    end
+    return nil
+end
+
+-- "Something from Arrille's pockets": a person named, but none of their things. The thief picks what to take once
+-- there (scripts/llm/npc.lua), so the player needn't know what anyone carries.
+-- @param entry the person's `pick` entry from lootSources
+local function pocketCandidate(entry, haystack, score, order)
+    local kind = askedKind(haystack, entry.kinds or {})
+    local candidate = {}
+    for k, v in pairs(entry) do
+        candidate[k] = v
+    end
+    candidate.kind = kind
+    candidate.name = (kind and ('some ' .. kind) or 'something') .. ' from ' .. entry.personName .. "'s pockets"
+    candidate.score, candidate.order = score, order
+    return candidate
+end
+
+-- Things named in the player's line that the NPC could steal. Naming the person who carries it, or the container,
+-- makes those come first ("steal Fargoth's ring"). Naming only a person offers their pockets as a whole.
+-- @param sources list from scripts/llm/orders.lua lootSources
+-- @return the named ones, best first, each with an `id`
+function M.lootCandidates(texts, sources, limit)
+    local haystack = table.concat(texts, '\n'):lower()
+    local mentionsCoin = false
+    for _, word in ipairs(coinWords) do
+        if containsWord(haystack, word) then
+            mentionsCoin = true
+            break
+        end
+    end
+    local found, people = {}, {}
+    local itemNamedFrom = {} -- people one of whose things the line names
+    for i, source in ipairs(sources) do
+        if source.pick then
+            people[#people + 1] = { entry = source, order = i }
+        else
+            local score
+            if source.recordId == GOLD_ID then
+                score = mentionsCoin and 1 or 0
+            else
+                score = source.name and mentionScore(source.name, haystack) or 0
+            end
+            if score > 0 then
+                source.score = score * 2 + mentionScore(source.where or '', haystack)
+                source.order = i
+                found[#found + 1] = source
+                if source.source == 'pocket' then
+                    itemNamedFrom[source.object] = true
+                end
+            end
+        end
+    end
+    local named = {}
+    for _, person in ipairs(people) do
+        local score = mentionScore(person.entry.personName or '', haystack)
+        if score > 0 and not itemNamedFrom[person.entry.object] then
+            named[#named + 1] = pocketCandidate(person.entry, haystack, score * 2, person.order)
+        end
+    end
+    -- "Pick his pocket" with nobody named: only when there is just the one person it can mean
+    if #named == 0 and #people == 1 and not itemNamedFrom[people[1].entry.object]
+        and mentionsAny(haystack, pocketWords) then
+        named[1] = pocketCandidate(people[1].entry, haystack, 1, people[1].order)
+    end
+    for _, candidate in ipairs(named) do
+        found[#found + 1] = candidate
+    end
+    assignIds(found, function(source)
+        return source.recordId or ('pockets of ' .. source.personName)
+    end)
+    return bestFirst(found, limit or 8)
+end
+
 -- @param texts strings from the last exchange (the player's line and the NPC's reply)
 -- @param playerItems, npcItems lists of { id = record id, name = display name, count = total count }
 -- @return candidates: list of { id, name, playerCount, npcCount }, best mentions first; empty if nothing fits

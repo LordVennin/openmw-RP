@@ -16,10 +16,13 @@
 #include "../mwbase/dialoguemanager.hpp"
 #include "../mwbase/environment.hpp"
 #include "../mwdialogue/filter.hpp"
+#include "../mwmechanics/actorutil.hpp"
 #include "../mwmechanics/creaturestats.hpp"
+#include "../mwmechanics/npcstats.hpp"
 #include "../mwscript/interpretercontext.hpp"
 #include "../mwworld/class.hpp"
 #include "../mwworld/esmstore.hpp"
+#include "../mwworld/inventorystore.hpp"
 #include "../mwbase/windowmanager.hpp"
 #include "../mwgui/dialogue.hpp"
 #include "../mwgui/mode.hpp"
@@ -293,6 +296,22 @@ namespace MWLua
                             *cb, sol::main_object(context.mLua->unsafeState(), sol::in_place, ok));
                 },
                 "runResultScriptAction");
+        };
+
+        // Lets an NPC put on the best of what they carry, as vanilla does when armor or clothing is added to them
+        // (InventoryStore::add). Lua's moveInto adds items without it, so a shirt handed over in an AI conversation
+        // would stay in their pack. Not for the player, creatures or werewolves, as in vanilla.
+        api["autoEquip"] = [context](const Object& npc) {
+            Object actor = npc;
+            context.mLuaManager->addAction(
+                [actor] {
+                    const MWWorld::Ptr ptr = actor.ptrOrEmpty();
+                    if (ptr.isEmpty() || ptr == MWMechanics::getPlayer() || !ptr.getClass().isNpc()
+                        || ptr.getClass().getNpcStats(ptr).isWerewolf())
+                        return;
+                    ptr.getClass().getInventoryStore(ptr).autoEquip();
+                },
+                "autoEquipAction");
         };
 
         // Whether vanilla dialogue is waiting for the player to pick a choice
