@@ -2,7 +2,8 @@
 -- "go free" answer's own result script (openmw.llm.runResultScript), so the freeing is vanilla's, from vanilla's
 -- interpreter: the slaveStatus variable, the FreedSlavesCounter the Twin Lamps watch, the NPC's warmer feelings,
 -- and anything else that line does (Eleedal-Lei takes back his own key). Afterwards the NPC is no one's slave:
--- they stop obeying the key, and the card says so. Like a real master's word, it needs no confirmation.
+-- they stop obeying the key, and the card says so. It cannot be undone, so the player confirms with
+-- "Set X free" / "Never mind" before the reply, the way a handover is confirmed.
 
 local async = require('openmw.async')
 local llm = require('openmw.llm')
@@ -31,6 +32,18 @@ local function settle(game, turn, effects, scriptRan)
     end)
 end
 
+-- Run the vanilla freedom line: in the engine when it can, else the global script applies the parsed subset
+local function doFree(game, turn, script)
+    local effects = handover.parseResultScript(script)
+    if not handover.canRun(script) then
+        settle(game, turn, effects, false)
+        return
+    end
+    llm.runResultScript(turn.npc, script, async:callback(function(ok)
+        settle(game, turn, effects, ok)
+    end))
+end
+
 local function free(game, turn)
     local line = slaves.freedomLine(turn.npc, game.player, game.locals(turn.npc))
     if not line then
@@ -38,15 +51,18 @@ local function free(game, turn)
         game.happened(turn, string.format('%s wears no bracer the stranger\'s key can unlock.', turn.npcName))
         return
     end
-    local script = line.resultScript
-    local effects = handover.parseResultScript(script)
-    if not handover.canRun(script) then
-        settle(game, turn, effects, false)
-        return 'paused'
-    end
-    llm.runResultScript(turn.npc, script, async:callback(function(ok)
-        settle(game, turn, effects, ok)
-    end))
+    game.choices(turn, 'before', {
+        { id = 'yes', label = game.l10n('freeChoice', { name = turn.npcName }) },
+        { id = 'no', label = game.l10n('neverMindChoice') },
+    }, function(choiceId)
+        if choiceId == 'yes' then
+            doFree(game, turn, line.resultScript)
+        else
+            game.happened(turn,
+                string.format('%s heard the stranger speak of freedom, but the stranger kept the key.', turn.npcName))
+            game.continueTurn(turn)
+        end
+    end)
     return 'paused'
 end
 

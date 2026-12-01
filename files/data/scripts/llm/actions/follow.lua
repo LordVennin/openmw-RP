@@ -50,7 +50,13 @@ M.intents = {
     {
         name = 'follow',
         describe = function(ctx)
-            return ctx.playerName .. ' asks ' .. ctx.npcName .. ' to come along with them or follow them.'
+            local line = ctx.playerName .. ' asks or orders ' .. ctx.npcName
+                .. ' to come along with them or follow them.'
+            if ctx.slave and ctx.slave.holdsKey and not ctx.slave.freed then
+                line = line .. ' ' .. ctx.npcName .. ' wears slave bracers whose key the stranger holds, and will '
+                    .. 'obey the order.'
+            end
+            return line
         end,
         noneWords = { 'follow' },
         available = function(ctx)
