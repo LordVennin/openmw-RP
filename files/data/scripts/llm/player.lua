@@ -6,6 +6,7 @@ local async = require('openmw.async')
 local core = require('openmw.core')
 local I = require('openmw.interfaces')
 local llm = require('openmw.llm')
+local nearby = require('openmw.nearby')
 local self = require('openmw.self')
 local storage = require('openmw.storage')
 local types = require('openmw.types')
@@ -23,6 +24,7 @@ local knowledge = require('scripts.llm.knowledge')
 local lorebook = require('scripts.llm.lorebook')
 local memory = require('scripts.llm.memory')
 local orders = require('scripts.llm.orders')
+local places = require('scripts.llm.places')
 local persuade = require('scripts.llm.actions.persuade')
 local prompt = require('scripts.llm.prompt')
 local registry = require('scripts.llm.actions.registry')
@@ -905,6 +907,13 @@ startReply = function(turn)
     elseif not okWay then
         print('LLM directions: ' .. tostring(wayNote))
     end
+    -- Where towns outside the area lie, and the striders, boats and guides that go there
+    local okTravel, travelNote = pcall(places.build, npc, userText, nearby, types, playerLastLine(history))
+    if okTravel and travelNote then
+        notes[#notes + 1] = travelNote
+    elseif not okTravel then
+        print('LLM places: ' .. tostring(travelNote))
+    end
     -- Vanilla topic answers for topics mentioned in the player's line or the NPC's last line
     local lastNpcLine = npcLastLine(history) or ''
     local ok, knowledgeNote = pcall(knowledge.build, npc, self.object, { userText, lastNpcLine }, function(text)
@@ -1137,6 +1146,9 @@ local function onUiModeChanged(data)
         end
         if freshWindow and dialogueNpc then
             chatEnded = false
+            if not places.hasPlaces() then
+                core.sendGlobalEvent('LLMGetPlaces', { player = self.object })
+            end
             -- Normally the engine already refused the conversation; this covers saves from before it could
             local refusedUntil = blocked[dialogueNpc.id]
             if refusedUntil and core.getGameTime() < refusedUntil then
@@ -1379,6 +1391,9 @@ return {
                 done(result)
             end
         end),
+        LLMPlaces = function(data)
+            places.setPlaces(data.places)
+        end,
         LLMFollowers = function(data)
             followerStates = {}
             for _, entry in ipairs(data.followers or {}) do

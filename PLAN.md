@@ -96,7 +96,11 @@ Make "build unmodified OpenMW from source" phase zero: the codebase is large C++
   - [x] card system: cards add to the game's facts instead of replacing them, any field optional; cards and lore files are installed without being listed
   - [x] secret memberships stay secret: generated cards describe the Blades, Dark Brotherhood, Twin Lamps, Talos Cult, Sixth House and vampire clans as secrets the NPC denies, unless the player is a fellow member in good standing (`factionModes` in `generated.lua`). The record's hidden flag only keeps a faction off the player's stats menu, so it no longer decides: Skaal is shown, other hidden factions (mod bookkeeping) are left out.
   - [x] Seyda Neen: a card for every vanilla NPC (Fargoth, Sellus Gravius, Socucius Ergalla, Arrille, Elone, Hrisskar Flat-Foot, and the rest of the village). Cards are named by the NPC's editor id, which for the chargen staff is not their display name (`chargen captain`, `chargen class`, `chargen door guard`) and for Fine-Mouth is `fine_mouth`. The six NPCs with no vanilla dialogue (Adraria Vandacia, Draren Thiralas, Erene Llenim, Teleri Helvi, Teruise Girvayne, Ganciele Douar) are pinned as blank cards for personalities to be written later.
-  - [ ] world lore before more cards: the lorebook's selection (done, see "Lorebook" below), directions between towns from game data, then entries for every settlement, region and faction, checked against the game data
+  - [ ] world lore before more cards:
+    - [x] the lorebook's selection (see "Lorebook" below)
+    - [x] directions between towns from game data (see "Travel" below). Not yet tried in game.
+    - [ ] entries for every settlement, region and faction, checked against the game data
+    - [ ] Mournhold: reached by Tribunal's scripted teleport, not a travel service, so it has no route yet
 
 Phases 2.5 and 3.5 come from [DISTRIBUTION.md](DISTRIBUTION.md), which covers bundling llama-server and the launcher AI tab.
 
@@ -218,6 +222,14 @@ Fewer options make the classifier more accurate. `player.lua` gives actions a sm
 - **Who knows it:** `extensions.knownBy` (`factions`, `races`, `classes`, `regions`, `cells` by prefix) limits the full text to those NPCs; others get the summary as common knowledge, or nothing. `lorebook.knower` reads the NPC's record.
 - **SillyTavern's own fields:** secondary keys with `selective` and `selectiveLogic` (AND ANY, NOT ALL, NOT ANY, AND ALL), checked against everything scanned, so "Vivec" with "city" or "canton" can be the city and without them the god. `constant` entries always go in. One level of recursion adds the summaries of up to 2 entries named in the full ones; `preventRecursion` (a town listing its strider stops) and `excludeRecursion` (broad entries like Vvardenfell or the Empire) keep it from filling the budget.
 - Tests: `tests/llm/test_lorebook.lua`.
+
+**Travel** (`scripts/llm/places.lua`): when the player asks the way, how far, or about travel ("how do I get to Ald'ruhn?", "can I take a strider to Vivec?") and names a town outside the current one, a `[Travel]` note says where it lies and how to get there. A follow-up that names no place ("how long will that take?") uses the player's previous line.
+- **Places:** the named exterior cells, grouped by the name before the comma ("Vivec, Foreign Quarter" is Vivec). The global script reads them from the cell records once per session (`LLMGetPlaces`, no cell is loaded), so mods' towns count. Names match without apostrophes or hyphens; the game's "Ald-ruhn" is shown as Ald'ruhn.
+- **Where it lies:** compass direction and a rough time on foot as the crow flies (a cell is about half an hour's walk at the game's time scale), from the NPC's position, or for an interior from its town or its door out.
+- **Routes:** `llm/travel/*.json`, generated from the three ESMs by `tests/llm/tools/esmtravel.py` (36 routes: striders, boats including Solstheim's, guild guides, gondolas); a mod adds its own file. Travel NPCs in the loaded cells are read from their records (`travelDestinations`) and replace the file's routes of their kind from here.
+- **Planning:** up to three rides, starting here or at a town with transport within a few hours' walk, ending at the stop nearest the target, then walking. A ride costs 2.5 cells of walking plus a little for its length, so short rides aren't suggested and of equal ways the one by nearer towns wins (Seyda Neen to Ald'ruhn by way of Balmora, Pelagiad to Tel Branora by walking to Vivec for a boat). Ties are broken in a fixed order.
+- The note ends by listing the transport here and telling the model not to invent roads, landmarks or other ways to travel. Water crossings aren't detected (terrain height would load distant land at runtime); the boats cover them.
+- Tests: `tests/llm/test_places.lua`, with the real places and routes.
 
 **Vanilla topic clicks** become "Tell me about X" turns in the AI history. Clicking a topic again moves its answer to the end instead of repeating it, so repeated clicks don't fill the history budget or push the conversation out.
 

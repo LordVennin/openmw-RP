@@ -63,6 +63,7 @@ Writing lorebook entries:
 - Use SillyTavern's secondary keys for words with two meanings (Vivec the god and the city).
 - Set `preventRecursion` on entries that list many other places (a town and its travel stops), and `excludeRecursion` on broad entries (Vvardenfell, the Empire) that many entries mention.
 - Keys are whole words in any case: add the forms people say ("Balmora", "Odai").
+- Don't write routes or travel times between towns into lore: the `[Travel]` note works them out from the game's cells and travel services. Routes live in `files/data/llm/travel/vanilla.json`, regenerated with `python3 -I tests/llm/tools/esmtravel.py files/data/llm/travel/vanilla.json Morrowind.esm Tribunal.esm Bloodmoon.esm`.
 
 To check record ids and vanilla dialogue:
 

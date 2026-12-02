@@ -139,6 +139,7 @@ set(BUILTIN_DATA_FILES
     scripts/llm/budget.lua
     scripts/llm/cards.lua
     scripts/llm/directions.lua
+    scripts/llm/places.lua
     scripts/llm/followers.lua
     scripts/llm/generated.lua
     scripts/llm/happenings.lua
@@ -305,10 +306,11 @@ set(BUILTIN_DATA_FILES
     mygui/skins.xml
 )
 
-# Character cards and lorebooks: every file in their folders, so adding one needs no change here
+# Character cards, lorebooks and travel routes: every file in their folders, so adding one needs no change here
 file(GLOB LLM_CONTENT_FILES RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/llm/cards/*.json"
-    "${CMAKE_CURRENT_SOURCE_DIR}/llm/lore/*.json")
+    "${CMAKE_CURRENT_SOURCE_DIR}/llm/lore/*.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/llm/travel/*.json")
 list(APPEND BUILTIN_DATA_FILES ${LLM_CONTENT_FILES})
 
 foreach (f ${BUILTIN_DATA_FILES})

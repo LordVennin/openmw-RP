@@ -548,6 +548,42 @@ local function onApplyTransfer(data)
     sendVariables(player, npc)
 end
 
+-- Named places for directions between towns (scripts/llm/places.lua): the named exterior cells grouped by the name
+-- before the comma, with their centre in cells and how many interiors share the name. Read from the cell records
+-- once per session; no cell is loaded.
+local places = nil
+
+local function gatherPlaces()
+    local byName, order, interiors = {}, {}, {}
+    for _, cell in ipairs(world.cells) do
+        local name = (cell.name or ''):match('^([^,]+)')
+        name = name and name:gsub('%s+$', '')
+        if name and name ~= '' then
+            if cell.isExterior then
+                local key = name:lower()
+                local place = byName[key]
+                if not place then
+                    place = { name = name, sx = 0, sy = 0, cells = 0 }
+                    byName[key] = place
+                    order[#order + 1] = key
+                end
+                place.sx = place.sx + cell.gridX + 0.5
+                place.sy = place.sy + cell.gridY + 0.5
+                place.cells = place.cells + 1
+            else
+                interiors[name:lower()] = (interiors[name:lower()] or 0) + 1
+            end
+        end
+    end
+    local list = {}
+    for _, key in ipairs(order) do
+        local place = byName[key]
+        list[#list + 1] = { name = place.name, x = place.sx / place.cells, y = place.sy / place.cells,
+            cells = place.cells, interiors = interiors[key] or 0 }
+    end
+    return list
+end
+
 return {
     engineHandlers = {
         onActorActive = applyDeferred,
@@ -623,6 +659,16 @@ return {
         LLMOrderFailed = onOrderFailed,
         LLMWait = wait,
         LLMDismiss = dismiss,
+        LLMGetPlaces = function(data)
+            if not places then
+                local ok, list = pcall(gatherPlaces)
+                if not ok then
+                    print('LLM places: ' .. tostring(list))
+                end
+                places = ok and list or {}
+            end
+            data.player:sendEvent('LLMPlaces', { places = places })
+        end,
         LLMGetFollowers = function(data)
             local list = {}
             for _, entry in pairs(followers) do
