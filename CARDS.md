@@ -55,6 +55,15 @@ Cards must match vanilla Morrowind (Morrowind.esm, Tribunal.esm and Bloodmoon.es
 - Don't invent places, items or people. Keep to what exists in the game.
 - Don't put world lore in cards (the Tribunal, the Great Houses, towns). That belongs in the lorebook, so every NPC shares it. If a card needs lore that is missing, add a lorebook entry instead, in a new or existing file in `files/data/llm/lore/` (SillyTavern World Info format; see `vvardenfell_basics.json`).
 
+Writing lorebook entries:
+
+- Give every entry a one-line `extensions.summary`: the common knowledge, what anyone would say in passing. The `content` is the full entry, used when the entry is the subject of the conversation. Most turns only get summaries, so they matter most.
+- Keep `content` to about 60–100 words. Three full entries share about 350 tokens at 8K.
+- Knowledge only some NPCs would have (a house's internal politics, a guild's secrets) goes under `extensions.knownBy`, e.g. `{"factions": ["telvanni"], "cells": ["Sadrith Mora"]}`. Everyone else only gets the summary, so keep secrets out of it.
+- Use SillyTavern's secondary keys for words with two meanings (Vivec the god and the city).
+- Set `preventRecursion` on entries that list many other places (a town and its travel stops), and `excludeRecursion` on broad entries (Vvardenfell, the Empire) that many entries mention.
+- Keys are whole words in any case: add the forms people say ("Balmora", "Odai").
+
 To check record ids and vanilla dialogue:
 
 - The game data is in `/mnt/33e78872-df73-4175-8bbe-3cc652b3d15b/Morrowind/Data Files`.

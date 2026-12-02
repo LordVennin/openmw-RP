@@ -14,10 +14,13 @@
       "order": 100,
       "position": 0,
       "disable": false,
-      "excludeRecursion": false,
+      "excludeRecursion": true,
       "probability": 100,
       "useProbability": true,
-      "depth": 4
+      "depth": 4,
+      "extensions": {
+        "summary": "Vvardenfell is the volcanic island district of Morrowind around Red Mountain, divided between Houses Hlaalu, Redoran and Telvanni under Imperial rule."
+      }
     },
     "1": {
       "uid": 1,
@@ -35,7 +38,11 @@
       "excludeRecursion": false,
       "probability": 100,
       "useProbability": true,
-      "depth": 4
+      "depth": 4,
+      "extensions": {
+        "summary": "Seyda Neen is a small fishing and port village in the Bitter Coast swamps, where new arrivals are processed by the Imperial Census and Excise Office."
+      },
+      "preventRecursion": true
     },
     "2": {
       "uid": 2,
@@ -55,7 +62,10 @@
       "excludeRecursion": false,
       "probability": 100,
       "useProbability": true,
-      "depth": 4
+      "depth": 4,
+      "extensions": {
+        "summary": "The Census and Excise Office in Seyda Neen is the Imperial customs post that records new arrivals and collects taxes."
+      }
     },
     "3": {
       "uid": 3,
@@ -73,7 +83,10 @@
       "excludeRecursion": false,
       "probability": 100,
       "useProbability": true,
-      "depth": 4
+      "depth": 4,
+      "extensions": {
+        "summary": "Balmora is the largest city of western Vvardenfell and the Hlaalu seat, with guildhalls, a Temple and a silt strider port."
+      }
     },
     "4": {
       "uid": 4,
@@ -91,10 +104,13 @@
       "order": 90,
       "position": 0,
       "disable": false,
-      "excludeRecursion": false,
+      "excludeRecursion": true,
       "probability": 100,
       "useProbability": true,
-      "depth": 4
+      "depth": 4,
+      "extensions": {
+        "summary": "The Tribunal Temple is the Dunmer state religion, worshipping the living gods Almalexia, Sotha Sil and Vivec (ALMSIVI)."
+      }
     },
     "5": {
       "uid": 5,
@@ -114,7 +130,10 @@
       "excludeRecursion": false,
       "probability": 100,
       "useProbability": true,
-      "depth": 4
+      "depth": 4,
+      "extensions": {
+        "summary": "Vivec, Almalexia and Sotha Sil are the three living gods of the Tribunal who protect Morrowind."
+      }
     },
     "6": {
       "uid": 6,
@@ -133,10 +152,13 @@
       "order": 90,
       "position": 0,
       "disable": false,
-      "excludeRecursion": false,
+      "excludeRecursion": true,
       "probability": 100,
       "useProbability": true,
-      "depth": 4
+      "depth": 4,
+      "extensions": {
+        "summary": "The Great Houses are the ruling Dunmer noble houses; Hlaalu, Redoran and Telvanni hold land on Vvardenfell."
+      }
     },
     "7": {
       "uid": 7,
@@ -155,7 +177,10 @@
       "excludeRecursion": false,
       "probability": 100,
       "useProbability": true,
-      "depth": 4
+      "depth": 4,
+      "extensions": {
+        "summary": "House Hlaalu is the Great House of merchants and politicians, friendliest to the Empire, seated in Balmora."
+      }
     },
     "8": {
       "uid": 8,
@@ -174,7 +199,10 @@
       "excludeRecursion": false,
       "probability": 100,
       "useProbability": true,
-      "depth": 4
+      "depth": 4,
+      "extensions": {
+        "summary": "House Redoran is the Great House of honourable warriors, seated in Ald'ruhn on the north-western ashlands."
+      }
     },
     "9": {
       "uid": 9,
@@ -193,7 +221,10 @@
       "excludeRecursion": false,
       "probability": 100,
       "useProbability": true,
-      "depth": 4
+      "depth": 4,
+      "extensions": {
+        "summary": "House Telvanni is the Great House of reclusive wizard-lords in mushroom towers on the eastern coast."
+      }
     },
     "10": {
       "uid": 10,
@@ -215,10 +246,13 @@
       "order": 85,
       "position": 0,
       "disable": false,
-      "excludeRecursion": false,
+      "excludeRecursion": true,
       "probability": 100,
       "useProbability": true,
-      "depth": 4
+      "depth": 4,
+      "extensions": {
+        "summary": "Morrowind is a province of the Empire; the Imperial Legion keeps forts on Vvardenfell and Duke Vedam Dren rules from Ebonheart."
+      }
     },
     "11": {
       "uid": 11,
@@ -241,7 +275,10 @@
       "excludeRecursion": false,
       "probability": 100,
       "useProbability": true,
-      "depth": 4
+      "depth": 4,
+      "extensions": {
+        "summary": "People fear blight storms, diseased beasts and dark rumours coming from Red Mountain."
+      }
     },
     "12": {
       "uid": 12,
@@ -264,10 +301,13 @@
       "order": 70,
       "position": 0,
       "disable": false,
-      "excludeRecursion": false,
+      "excludeRecursion": true,
       "probability": 100,
       "useProbability": true,
-      "depth": 4
+      "depth": 4,
+      "extensions": {
+        "summary": "Money is counted in gold coins, called drakes or septims."
+      }
     }
   }
 }

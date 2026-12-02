@@ -920,7 +920,25 @@ startReply = function(turn)
     if npc.cell and npc.cell.region and core.regions.records[npc.cell.region] then
         place = place .. '\n' .. core.regions.records[npc.cell.region].name
     end
-    local okLore, loreNote = pcall(lorebook.build, { userText, lastNpcLine, place }, limits)
+    -- Older turns, newest first, skipping the NPC's last line (already scanned): what was named a few turns ago
+    -- stays in, as a summary
+    local earlier = {}
+    local skippedLast = false
+    for i = #history.turns, 1, -1 do
+        local turn = history.turns[i]
+        if not skippedLast and turn.role == 'model' then
+            skippedLast = true
+        else
+            earlier[#earlier + 1] = turn.text
+            if #earlier >= 8 then
+                break
+            end
+        end
+    end
+    local okLore, loreNote = pcall(function()
+        local okKnower, knower = pcall(lorebook.knower, npc, types, core.regions)
+        return lorebook.build(lorebook.scan(userText, lastNpcLine, earlier, place), limits, okKnower and knower or nil)
+    end)
     if okLore and loreNote then
         notes[#notes + 1] = loreNote
     elseif not okLore then
