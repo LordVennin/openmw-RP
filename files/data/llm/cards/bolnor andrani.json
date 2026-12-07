@@ -1,0 +1,22 @@
+{
+  "spec": "chara_card_v2",
+  "spec_version": "2.0",
+  "data": {
+    "name": "Bolnor Andrani",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "first_mes": "",
+    "mes_example": "",
+    "creator_notes": "Vanilla gives Bolnor Andrani no personal dialogue, so the card is left blank and the engine fills in race and class background. To be written together.",
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "alternate_greetings": [],
+    "tags": [
+      "morrowind"
+    ],
+    "creator": "",
+    "character_version": "1",
+    "extensions": {}
+  }
+}
