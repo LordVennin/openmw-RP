@@ -1,0 +1,722 @@
+{
+  "entries": {
+    "0": {
+      "uid": 100,
+      "key": [
+        "Ald'ruhn",
+        "Ald-ruhn",
+        "Aldruhn",
+        "Ald Ruhn",
+        "Skar"
+      ],
+      "keysecondary": [],
+      "comment": "Ald'ruhn",
+      "content": "Ald'ruhn is the district seat of House Redoran and a large town in the Ashlands, often swept by ash storms. Most citizens are Dunmer, and most are Redoran members or followers. The Redoran Council chambers and the noble manors lie in the north of town inside Skar, the shell of an ancient giant emperor crab, called Ald'ruhn-under-Skar. The cornerclubs, merchants and the Fighters and Mages guildhalls are in the south-west and centre, and the Temple is to the east. The Ald Skar Inn rents beds. Fort Buckmoth, the Legion garrison, stands just south of the town wall.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Ald'ruhn is the seat of House Redoran, a large Dunmer town in the Ashlands whose council sits inside the shell of a giant crab."
+      }
+    },
+    "1": {
+      "uid": 101,
+      "key": [
+        "Vivec"
+      ],
+      "keysecondary": [
+        "city",
+        "canton",
+        "cantons",
+        "quarter",
+        "plaza",
+        "waistworks",
+        "canalworks",
+        "underworks",
+        "arena",
+        "St. Olms",
+        "St. Delyn",
+        "High Fane",
+        "strider",
+        "boat",
+        "ship",
+        "travel",
+        "get to",
+        "go to",
+        "way to",
+        "road to",
+        "live in",
+        "lives in",
+        "from Vivec",
+        "in Vivec"
+      ],
+      "comment": "Vivec City",
+      "content": "Vivec City, named for the living god who dwells there, is the largest settlement on Vvardenfell and one of the largest cities in the East. It stands in the water off the south coast of the Ascadian Isles and is made of nine cantons, each a town-sized building. Hlaalu, Redoran and Telvanni each have a canton; outlanders and the Imperial guilds keep to the Foreign Quarter in the north; commoners live in St. Delyn and St. Olms; the Arena holds public entertainments. In the south are the High Fane, the Halls of Wisdom and Justice and Lord Vivec's Palace, with the Ministry of Truth, the Temple prison, hanging above. Ordinators keep order.",
+      "constant": false,
+      "selective": true,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Vivec City is the largest city on Vvardenfell, a holy city of nine great cantons standing in the water of the south coast, home of the god Vivec."
+      }
+    },
+    "2": {
+      "uid": 102,
+      "key": [
+        "Suran"
+      ],
+      "keysecondary": [],
+      "comment": "Suran",
+      "content": "Suran is a busy trading village on the north shore of Lake Masobi, in the north-east corner of the fertile Ascadian Isles. It feeds and supplies the farmers and plantation owners of the region, and pilgrims bound for the Fields of Kummu take lodgings here. House Hlaalu holds the town: Serjo Avon Oran lives at Oran Manor. Suran has a Temple, a tradehouse, a smith, an apothecary and other shops, a slave market, and Desele's House of Earthly Delights, a pleasure house with dancers. Beyond the town to the east the green land ends and the wastes of Molag Amur begin.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Suran is a busy trading village on Lake Masobi at the north-east corner of the Ascadian Isles, known for its slave market and its pleasure house."
+      }
+    },
+    "3": {
+      "uid": 103,
+      "key": [
+        "Caldera"
+      ],
+      "keysecondary": [],
+      "comment": "Caldera",
+      "content": "Caldera is a recently chartered Imperial town on the road north from Balmora towards Ald'ruhn. The Caldera Mining Company holds an Imperial monopoly on the rich ebony deposits here; the mine lies south-west of the town and is worked by slaves. Caldera is built in the Western Imperial style, and most citizens are outlanders and new colonists who feel at home in it. The town is rich and growing richer. It has a Governor's Hall, a Mages Guild hall, the tavern Shenk's Shovel, a smith and a few traders, and Legion guards walk its walls.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Caldera is a new Imperial charter town north of Balmora, built in the Western style and grown rich on the ebony mine of the Caldera Mining Company."
+      }
+    },
+    "4": {
+      "uid": 104,
+      "key": [
+        "Pelagiad"
+      ],
+      "keysecondary": [],
+      "comment": "Pelagiad",
+      "content": "Pelagiad is a newly chartered Imperial village on the western edge of the Ascadian Isles, on the road between Balmora and Vivec. The Empire built Fort Pelagiad here to guard the roads, Legion veterans took their mustering-out pay and built farms beside it, and shops and a tavern followed. The houses are in the Western Imperial style, so it looks more like a village of High Rock than a Morrowind settlement. It is friendly to House Hlaalu. The Halfway Tavern rents beds, and there is a trader and an armorer; the fort has a smith and a healer of the Imperial Cult.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Pelagiad is a small, pleasant Imperial village beside Fort Pelagiad, on the road between Balmora and Vivec."
+      }
+    },
+    "5": {
+      "uid": 105,
+      "key": [
+        "Ebonheart",
+        "Castle Ebonheart"
+      ],
+      "keysecondary": [],
+      "comment": "Ebonheart",
+      "content": "Ebonheart is the seat of the Imperial government for Vvardenfell district and a busy seaport, on the coast just west of Vivec City. Duke Vedam Dren, the district's ruler and the Emperor's representative, lives in Castle Ebonheart, which also holds the Grand Council chambers, the Hawkmoth Legion garrison, the Imperial Guard and the Imperial Chapels, the centre of the Imperial Cult on the island. Skyrim and Black Marsh keep diplomatic missions inside the walls. The East Empire Company has its headquarters, warehouses and docks beside the castle. The Six Fishes is the town's tavern.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Ebonheart is the seat of Imperial government on Vvardenfell, a walled castle town and seaport just west of Vivec, home of Duke Vedam Dren."
+      }
+    },
+    "6": {
+      "uid": 106,
+      "key": [
+        "Gnisis",
+        "Fort Darius"
+      ],
+      "keysecondary": [],
+      "comment": "Gnisis",
+      "content": "Gnisis is a small farming, egg-mining and trade village on the north side of the Ouada Samsi river gorge, the largest settlement in the West Gash. It sits on the silt strider caravan route to Ald'ruhn, so traders pass through often. It has a market, the Madach Tradehouse, a prosperous kwama eggmine, and the Gnisis Temple, where pilgrims come to see the Mask of Vivec. Unlike most outland villages it has a Legion garrison, the Deathshead Legion at Fort Darius, named for its commandant General Darius and built with the help of House Redoran. Some villagers live in cave dwellings in the rock.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Gnisis is a small egg-mining and trade village in the West Gash with a Legion fort and a Temple that holds the Mask of Vivec."
+      }
+    },
+    "7": {
+      "uid": 107,
+      "key": [
+        "Maar Gan"
+      ],
+      "keysecondary": [],
+      "comment": "Maar Gan",
+      "content": "Maar Gan is a small Redoran egg-mining village in the northern Ashlands, north of Ald'ruhn, on the plains beneath Red Mountain near Foyada Bani-Dad and the Ghostfence. It is isolated and dangerous: blighted monsters come down from the mountain and attack the villagers, and fighters have come to help protect it. Temple pilgrims visit the Maar Gan shrine, where Lord Vivec outwitted the Daedra lord Mehrunes Dagon. The village has the Andus Tradehouse and a Redoran outpost.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Maar Gan is a small, isolated Redoran egg-mining village north of Ald'ruhn, near the Ghostfence, with an important Temple shrine."
+      }
+    },
+    "8": {
+      "uid": 108,
+      "key": [
+        "Khuul"
+      ],
+      "keysecondary": [],
+      "comment": "Khuul",
+      "content": "Khuul is a tiny fishing village on the northern coast of the West Gash, at the far north-west of Vvardenfell. There is not much there: a few fishermen's shacks, a dock, and Thongar's Tradehouse, where a traveller can rent a bed. The Daedric ruins of Ashalmawia lie to the south-west, and the village of Ald Velothi is along the coast to the west.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Khuul is a tiny fishing village on the north-west coast of Vvardenfell."
+      }
+    },
+    "9": {
+      "uid": 109,
+      "key": [
+        "Ald Velothi"
+      ],
+      "keysecondary": [],
+      "comment": "Ald Velothi",
+      "content": "Ald Velothi is a tiny fishing village on the northern coast of the West Gash, north of Gnisis. It is a simple place. House Redoran keeps an outpost there, where the Redoran sheriff Theldyn Virith lives, with a Redoran smith and a trader, and a small Temple shrine in the basement. The Daedric ruins of Ashalmawia stand close by, and outcast Ashlanders camp in the wilds around.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Ald Velothi is a tiny fishing village on the north-west coast with a small Redoran outpost."
+      }
+    },
+    "10": {
+      "uid": 110,
+      "key": [
+        "Gnaar Mok"
+      ],
+      "keysecondary": [],
+      "comment": "Gnaar Mok",
+      "content": "Gnaar Mok is a tiny fishing village on a small island just off the Bitter Coast, west of Caldera, joined to the swampy shore by a crude plank bridge. It is a rough place, popular with adventurers, smugglers and outlaws. House Hlaalu holds it from Arenim Manor, and the Druegh-jigger's Rest is its tavern. No marked road leads there; Legion patrols reach it by following the coast.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Gnaar Mok is a tiny island fishing village on the Bitter Coast, a rough place popular with smugglers."
+      }
+    },
+    "11": {
+      "uid": 111,
+      "key": [
+        "Hla Oad"
+      ],
+      "keysecondary": [],
+      "comment": "Hla Oad",
+      "content": "Hla Oad is a tiny, isolated fishing village in the swamps of the Bitter Coast, on the west coast of Vvardenfell south-west of Balmora. A rough old track along the River Odai connects it with Balmora across the hills; otherwise it is a long, unpleasant walk along the coast. It has a dock, a few shacks and a tradehouse called Fatleg's Drop Off. Like other Bitter Coast villages it has a name for smuggling.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Hla Oad is a tiny, isolated fishing village in the Bitter Coast swamps, south-west of Balmora."
+      }
+    },
+    "12": {
+      "uid": 112,
+      "key": [
+        "Molag Mar",
+        "Molag Maar"
+      ],
+      "keysecondary": [],
+      "comment": "Molag Mar",
+      "content": "Molag Mar is a fortified stronghold on the south-eastern edge of the desolate Molag Amur region, built like a single canton. It is both a frontier garrison and a pilgrimage hostel, jointly staffed by the Tribunal Temple and House Redoran, each with a garrison of elite volunteers: Redoran guards and the Temple's Buoyant Armigers. Pilgrims rest here before the difficult and dangerous pilgrimages to Mount Kand and Mount Assarnibibi in the wastes to the north. Inside are a Temple, St. Veloth's Hostel, the tavern The Pilgrim's Rest, a smith and a trader.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Molag Mar is a fortified stronghold and pilgrims' hostel on the south-east coast, held by the Temple and House Redoran."
+      }
+    },
+    "13": {
+      "uid": 113,
+      "key": [
+        "Dagon Fel"
+      ],
+      "keysecondary": [],
+      "comment": "Dagon Fel",
+      "content": "Dagon Fel is a tiny fishing village on Sheogorad, the large island off the northern coast of Vvardenfell. It was a Nord settlement thousands of years ago, until the Dunmer drove the Nords out; then the Dwemer built a city there, and the village stands on its ruins. Since Morrowind became an Imperial province, Nord fishermen have returned. Imperial scholars and adventurers come to explore the Dwemer and Daedric ruins of Sheogorad. The village has a trader and a tavern, The End of the World, which rents rooms.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Dagon Fel is a tiny Nord fishing village on the island of Sheogorad, at the far north of Vvardenfell, built on Dwemer ruins."
+      }
+    },
+    "14": {
+      "uid": 114,
+      "key": [
+        "Sadrith Mora",
+        "Wolverine Hall",
+        "Tel Naga",
+        "Gateway Inn"
+      ],
+      "keysecondary": [],
+      "comment": "Sadrith Mora",
+      "content": "Sadrith Mora is the district seat of House Telvanni and home of the Telvanni Council House, an island town on Azura's Coast reached only by sea or teleportation. Its buildings are grown from giant mushrooms; the greatest is Tel Naga, the wizard tower of Master Neloth, the only councillor who lives here. By Telvanni law, out-house guests may not walk the town or do business with its people without Hospitality Papers, sold for 25 gold by the Prefect of Hospitality at the Gateway Inn. The town is large, with many craftsmen, traders, trainers and slavers. Wolverine Hall, an Imperial fort beside the town, holds the Fighters and Mages guilds and an Imperial shrine.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Sadrith Mora is the seat of House Telvanni, an island town of mushroom towers where outsiders must stay at the Gateway Inn unless they buy Hospitality Papers."
+      }
+    },
+    "15": {
+      "uid": 115,
+      "key": [
+        "Tel Aruhn"
+      ],
+      "keysecondary": [],
+      "comment": "Tel Aruhn",
+      "content": "Tel Aruhn is the wizard's tower of Archmagister Gothren, Telvanni sorcerer-lord and head of the Telvanni Council, on an island in Zafirbel Bay west of Sadrith Mora. The settlement around the tower is a sizable village, grown from mushrooms in the Telvanni way, with a smith, an apothecary, an enchanter, a trader and the tavern Plot and Plaster. It is the site of the Festival Slave Market, the largest slave market on Vvardenfell.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Tel Aruhn is the island tower and village of Archmagister Gothren, head of House Telvanni, and the site of Vvardenfell's largest slave market."
+      }
+    },
+    "16": {
+      "uid": 116,
+      "key": [
+        "Tel Branora"
+      ],
+      "keysecondary": [],
+      "comment": "Tel Branora",
+      "content": "Tel Branora is the tower and seat of Mistress Therana, a Telvanni councillor known to be eccentric, even mad. The tower and its tiny village stand on a rocky promontory at the south-easternmost tip of Azura's Coast. The village has a trader, an armorer and Sethan's Tradehouse. As in every Telvanni tower, there are no stairs to the wizard's chambers: visitors need to levitate.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Tel Branora is the tower and tiny village of the eccentric Telvanni wizard Mistress Therana, at the south-eastern tip of Azura's Coast."
+      }
+    },
+    "17": {
+      "uid": 117,
+      "key": [
+        "Tel Mora"
+      ],
+      "keysecondary": [],
+      "comment": "Tel Mora",
+      "content": "Tel Mora is the wizard's tower of Mistress Dratha, an ancient Telvanni mage-lord and councillor, on an island off the north of Azura's Coast, across the water from the village of Vos. The first thing a visitor notices is that there are no men: Mistress Dratha does not like them. She is old and a little mad, but a good patron, and Tel Mora is a prosperous tower settlement with a tradehouse called The Covenant, a smith, a clothier, an apothecary and a trader.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Tel Mora is the island tower and small settlement of the ancient Telvanni wizard Mistress Dratha, who allows no men there."
+      }
+    },
+    "18": {
+      "uid": 118,
+      "key": [
+        "Vos",
+        "Tel Vos"
+      ],
+      "keysecondary": [],
+      "comment": "Vos and Tel Vos",
+      "content": "Vos is an old Velothi farm village on the coast of the Grazelands, where Dunmer have farmed wickwheat and marshmerrow for centuries and Ashlanders have always raided them. Its Telvanni lord, Master Aryon, protects the village and has grown it a new tradehouse, the Varo Tradehouse, and docks; there is also a small chapel. Tel Vos, just west of the village, is Master Aryon's tower: a peculiar blend of Telvanni mushroom growth and Western stone castle. Aryon is a council member who is not afraid to try new things.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Vos is an old Dunmer farming village in the Grazelands, protected by Master Aryon of the nearby tower Tel Vos."
+      }
+    },
+    "19": {
+      "uid": 119,
+      "key": [
+        "Tel Fyr",
+        "Corprusarium"
+      ],
+      "keysecondary": [],
+      "comment": "Tel Fyr",
+      "content": "Tel Fyr is the tower of Divayth Fyr, an ancient and powerful Telvanni wizard who keeps apart from his house's council. It stands on a small island in Zafirbel Bay, south-west of Sadrith Mora and south of Tel Aruhn. It has a dock but no boat calls there, so visitors swim, fly or water-walk, and it is not a popular place. Beneath the tower Fyr keeps the Corprusarium, where victims of the corprus disease are housed. Like all Telvanni towers it has no stairs: bring a way to levitate.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Tel Fyr is the lonely island tower of the ancient wizard Divayth Fyr, south-west of Sadrith Mora."
+      }
+    },
+    "20": {
+      "uid": 120,
+      "key": [
+        "Ghostgate",
+        "Ghostfence"
+      ],
+      "keysecondary": [],
+      "comment": "Ghostgate",
+      "content": "Ghostgate is the stronghold on the south slope of Red Mountain that guards the only passage through the Ghostfence into the blighted land within. The Ghostfence is a colossal magical barrier that rings Red Mountain and keeps the Blight and the monsters of Dagoth Ur from spilling across Vvardenfell. Ghostgate is garrisoned by the Temple's Ordinators and Buoyant Armigers, and House Redoran keeps a hostel there for pilgrims, who come to the shrine within the fence. The Temple once raided through the gate every year, but the raids were suspended after heavy losses.",
+      "constant": false,
+      "selective": false,
+      "order": 95,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Ghostgate is the Temple fortress on the south slope of Red Mountain that guards the only gate through the Ghostfence."
+      }
+    },
+    "21": {
+      "uid": 121,
+      "key": [
+        "Moonmoth",
+        "Buckmoth",
+        "Hawkmoth",
+        "Legion fort",
+        "Legion forts",
+        "Legion garrison"
+      ],
+      "keysecondary": [],
+      "comment": "Imperial Legion forts",
+      "content": "The Imperial Legion garrisons Vvardenfell from stone forts beside the main towns. Fort Moonmoth is just south-east of Balmora; General Larrius Varro is its commandant, and Radd Hard-Heart signs up recruits. Fort Buckmoth, the garrison for the Redoran district, is a short walk from Ald'ruhn's south gate. Fort Darius guards Gnisis, Fort Pelagiad the roads of the south, and the Hawkmoth Legion sits in Castle Ebonheart. Wolverine Hall stands beside Sadrith Mora. Each fort has Legion smiths and trainers and usually an Imperial Cult shrine with a healer.",
+      "constant": false,
+      "selective": false,
+      "order": 90,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "The Imperial Legion keeps forts beside the main towns: Moonmoth at Balmora, Buckmoth at Ald'ruhn, Darius at Gnisis, Pelagiad, Hawkmoth at Ebonheart and Wolverine Hall at Sadrith Mora."
+      },
+      "preventRecursion": true
+    },
+    "22": {
+      "uid": 122,
+      "key": [
+        "Urshilaku"
+      ],
+      "keysecondary": [],
+      "comment": "Urshilaku Camp",
+      "content": "The Urshilaku are the Ashlanders of the northern Ashlands. Their camp of yurts moves with the herds but usually lies in a hollow close to the Sea of Ghosts on the northern coast of Vvardenfell, north of Maar Gan and east of Khuul. High ridges block the straight way; travellers follow Foyada Bani-Dad to the sea. Their ashkhan is Sul-Matuul. Like all Ashlanders they keep the old ancestor worship, reject the Tribunal Temple, and have little liking for outlanders or the settled Great House Dunmer.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "The Urshilaku are the Ashlander tribe of the northern coast, camped in yurts north of Maar Gan."
+      }
+    },
+    "23": {
+      "uid": 123,
+      "key": [
+        "Ahemmusa"
+      ],
+      "keysecondary": [],
+      "comment": "Ahemmusa Camp",
+      "content": "The Ahemmusa are the Ashlanders of north-east Vvardenfell. Their camp of eight or ten yurts stands on a rocky promontory at the north-eastern tip of the mainland, north along the coast from Tel Mora and Vos, near the Daedric ruins of Ald Daedroth. They have no ashkhan; their wise woman, Sinnammu Mirpal, an old woman, leads them. Like all Ashlanders they keep the old ancestor worship and reject the Tribunal Temple.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "The Ahemmusa are the Ashlander tribe of the far north-east, camped on the tip of the mainland north of Tel Mora."
+      }
+    },
+    "24": {
+      "uid": 124,
+      "key": [
+        "Zainab"
+      ],
+      "keysecondary": [],
+      "comment": "Zainab Camp",
+      "content": "The Zainab are the Ashlanders of the Grazelands. Their camp of eight or ten yurts lies south-west of the village of Vos, east of the foothills of Red Mountain, not far from the Dwemer ruins of Nchuleft. Their ashkhan, Kaushad, is proud and curious, always talking with traders and travellers about the news of the world; his people call him the greatest ashkhan of all the tribes.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "The Zainab are the Ashlander tribe of the Grazelands, camped south-west of Vos."
+      }
+    },
+    "25": {
+      "uid": 125,
+      "key": [
+        "Erabenimsun"
+      ],
+      "keysecondary": [],
+      "comment": "Erabenimsun Camp",
+      "content": "The Erabenimsun are the Ashlanders of Molag Amur, a barren wasteland of rock, lava and smoke south-east of Red Mountain. Their camp of five or six yurts lies in a hollow among the hills, halfway between the coast and Red Mountain, north-north-west of Mount Assarnibibi. There are no tracks and few landmarks, and lava lakes and ravines block every straight way; even Ashlanders get lost there. Their ashkhan is Ulath-Pal, and the tribe is known as warlike and unfriendly to strangers.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "The Erabenimsun are the warlike Ashlander tribe of the Molag Amur wastes, camped inland north of Molag Mar."
+      }
+    },
+    "26": {
+      "uid": 126,
+      "key": [
+        "Solstheim"
+      ],
+      "keysecondary": [],
+      "comment": "Solstheim",
+      "content": "Solstheim is a cold island of forest, snow and ice in the Sea of Ghosts, north-west of Vvardenfell. Wolves and bears roam it. The Empire holds the southern shore from Fort Frostmoth, and the East Empire Company means to mine ebony at Raven Rock in the south-west. The native Nords live in the north: the Skaal in their village, and others at the mead hall of Thirsk by Lake Fjalding.",
+      "constant": false,
+      "selective": false,
+      "order": 95,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": true,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Solstheim is a cold, forested island north-west of Vvardenfell, home of the Nord Skaal and newly garrisoned by the Empire at Fort Frostmoth."
+      }
+    },
+    "27": {
+      "uid": 127,
+      "key": [
+        "Frostmoth"
+      ],
+      "keysecondary": [],
+      "comment": "Fort Frostmoth",
+      "content": "Fort Frostmoth is the Imperial Legion fort on the southern shore of Solstheim, nearly the only sign of the Empire on the island. Captain Falx Carius commands it and means to make his soldiers among the best in the Empire, but it is a hard posting: cold, windswept and far from anywhere, and many of the men would do anything to leave. The fort has an armory and an Imperial Cult shrine, and the East Empire Company's agents work from it.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Fort Frostmoth is the Imperial Legion fort on the southern shore of Solstheim, a cold and unpopular posting."
+      }
+    },
+    "28": {
+      "uid": 128,
+      "key": [
+        "Raven Rock"
+      ],
+      "keysecondary": [],
+      "comment": "Raven Rock",
+      "content": "Raven Rock is on the southern shore of Solstheim, toward the west end of the island. Its name comes from the black colour of the ebony ore found there. The East Empire Company has chosen it as the site of a new mining colony, run from Fort Frostmoth until it is built; the Skaal dislike outsiders tearing the rock from the ground.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Raven Rock is the site on Solstheim's south-west shore where the East Empire Company is founding an ebony mining colony."
+      }
+    },
+    "29": {
+      "uid": 129,
+      "key": [
+        "Skaal"
+      ],
+      "keysecondary": [],
+      "comment": "Skaal Village",
+      "content": "The Skaal are Nords native to Solstheim. Their village stands in the north-east of the island on the Felsaad Coast, with a Greathall where their chieftain Tharsten Heart-Fang sits, and a smith. They revere the All-Maker and the spirits of the land, live by hunting, and take from the land only what they need. They have little respect for the Imperials at Fort Frostmoth, who they say take no care with the island.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "The Skaal are the native Nords of Solstheim, who live in a village in the island's north-east and revere the All-Maker."
+      }
+    },
+    "30": {
+      "uid": 130,
+      "key": [
+        "Thirsk"
+      ],
+      "keysecondary": [],
+      "comment": "Thirsk",
+      "content": "Thirsk is a mead hall on Solstheim, just east of Lake Fjalding and south of the Skaal Village. It was built over five hundred years ago by Nords who left the Skaal, led by Hrothmund the Red, its first chieftain. They no longer follow Skaal ways, but the two have no quarrel. Its Nords drink, boast and fight, and the hall sells mead to travellers.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Thirsk is a Nord mead hall on Solstheim, east of Lake Fjalding."
+      }
+    },
+    "31": {
+      "uid": 131,
+      "key": [
+        "Mournhold",
+        "Godsreach",
+        "Great Bazaar"
+      ],
+      "keysecondary": [],
+      "comment": "Mournhold",
+      "content": "Mournhold is the capital of Morrowind and the holy city of Almalexia, one of the three living gods, on the mainland of Morrowind, far across the Inner Sea from Vvardenfell. No ship, strider or guild guide goes there from Vvardenfell, and people on the island know it only by repute: they cannot say how to reach it. It is built on the ruins of Old Mournhold, destroyed by Mehrunes Dagon at the end of the First Era. King Hlaalu Helseth rules from the Royal Palace with his mother, the Queen Mother Barenziah, guarded by the Royal Guard; Almalexia dwells in the Temple, served by her Ordinators. The walled city's districts are Godsreach, where the wealthy live, the Great Bazaar, and the Plaza Brindisi Dorom.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": false,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Mournhold is the capital of Morrowind, on the mainland: the holy city of the goddess Almalexia and the seat of King Hlaalu Helseth. No ship or strider goes there from Vvardenfell."
+      }
+    }
+  }
+}

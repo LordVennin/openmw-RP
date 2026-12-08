@@ -1,0 +1,286 @@
+{
+  "entries": {
+    "0": {
+      "uid": 200,
+      "key": [
+        "Ascadian Isles",
+        "Ascadian"
+      ],
+      "keysecondary": [],
+      "comment": "Ascadian Isles",
+      "content": "The Ascadian Isles are the lush, green lowlands in the south of Vvardenfell, the garden of the island, where most of its farming is done: a land of lakes and rivers, little farms, grand plantations and lately a few netch ranches. Vivec City and Ebonheart on the south coast are crowded; inland lie Pelagiad in the west and Suran in the north-east. The climate is mild with moderate rain. Saltrice, marshmerrow, corkbulb and comberry grow here. To the west is the Bitter Coast, to the north the ashlands, and to the east the smokes and lava pools of Molag Amur.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": true,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "The Ascadian Isles are the green, well-watered farmland of southern Vvardenfell, around Vivec, Ebonheart, Pelagiad and Suran."
+      },
+      "preventRecursion": true
+    },
+    "1": {
+      "uid": 201,
+      "key": [
+        "Ashlands",
+        "the ash wastes",
+        "ash storm",
+        "ash storms"
+      ],
+      "keysecondary": [],
+      "comment": "Ashlands",
+      "content": "The Ashlands are the dry, inhospitable wastelands around the lower slopes of Red Mountain. They reach the Sea of Ghosts in the north and elsewhere form a wide margin between the blighted mountain and the other regions. It rarely rains, and ash storms are frequent; a traveller caught in one takes whatever shelter is near. Maar Gan is the only sizable settlement inside the region, with Ald'ruhn and Fort Buckmoth on its edge. Ashlanders hunt here and their herds find sparse grazing. It is easy to get lost off the road.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": true,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "The Ashlands are the dry, ash-covered wastes around the lower slopes of Red Mountain, swept by ash storms; Ald'ruhn and Maar Gan are their only towns."
+      },
+      "preventRecursion": true
+    },
+    "2": {
+      "uid": 202,
+      "key": [
+        "Azura's Coast",
+        "Azuras Coast",
+        "Zafirbel Bay"
+      ],
+      "keysecondary": [],
+      "comment": "Azura's Coast",
+      "content": "Azura's Coast is the rugged coast and scattered islands of eastern Vvardenfell, from the far north-east down to the south-east tip. It is rocky, infertile and mostly uninhabited, though regular rain lets a variety of plants thrive. The settlements are Telvanni: Sadrith Mora and the wizard towers of Tel Aruhn, Tel Fyr, Tel Mora and Tel Branora, with the Ahemmusa Ashlanders camped in the north. There are no roads; people travel by boat, or on foot with a way to cross water. Zafirbel Bay is the island-filled water between Sadrith Mora and the mainland.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": true,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Azura's Coast is the rocky, roadless east coast of Vvardenfell and its many islands, held by the Telvanni wizards in their towers."
+      },
+      "preventRecursion": true
+    },
+    "3": {
+      "uid": 203,
+      "key": [
+        "Bitter Coast",
+        "Smuggler's Coast"
+      ],
+      "keysecondary": [],
+      "comment": "Bitter Coast",
+      "content": "The Bitter Coast is the western coast of Vvardenfell from Seyda Neen north to Gnaar Mok, named for its salt marshes and humid swamps. The water is bitter, and so is life there. It is almost all roadless, uninhabited wilderness; the only settlements are at the good harbours of Seyda Neen, Hla Oad and Gnaar Mok, all small, isolated and poor. It is also called the Smuggler's Coast: hidden coves and islands shelter criminal trade, and the frequent rain and fog hide small boats from the Excise cutters. Hunting is fair, and folk gather mushrooms, pods and flowers for alchemists.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": true,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "The Bitter Coast is the swampy, foggy south-west coast of Vvardenfell from Seyda Neen north to Gnaar Mok, also called the Smuggler's Coast."
+      },
+      "preventRecursion": true
+    },
+    "4": {
+      "uid": 204,
+      "key": [
+        "Grazelands"
+      ],
+      "keysecondary": [],
+      "comment": "Grazelands",
+      "content": "The Grazelands lie in the north-east of Vvardenfell, between the Ashlands and Azura's Coast. Regular rain and dark soil grow the rich green grass that feeds the Ashlander herds and gives the region its name. The only permanent settlements are the farming village of Vos and the tower of Tel Vos; the Ashlanders of Zainab camp move their herds across the plains in search of fresh grazing. There are no roads or tracks, but travel is easy over the open, rolling country. Wickwheat is the crop here.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": true,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "The Grazelands are the open grassy plains of north-east Vvardenfell, where the Zainab Ashlanders graze their herds near Vos."
+      },
+      "preventRecursion": true
+    },
+    "5": {
+      "uid": 205,
+      "key": [
+        "Molag Amur"
+      ],
+      "keysecondary": [],
+      "comment": "Molag Amur",
+      "content": "Molag Amur is the uninhabited wilderness inland in the south-east of Vvardenfell: rocky hills, steep ravines, lava pools and barren ash, with frequent ash storms. There are no paths, and ridges and lava make it impossible to travel straight over land; the worst of it even Ashlanders call impassable. Molag Mar, on the coast, is the only settlement, more fortress than village. Pilgrims cross the waste to Mount Kand and Mount Assarnibibi, but only with armed escorts. The Erabenimsun Ashlanders hunt here; few others enter, and anyone who gets into trouble is on their own.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": true,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Molag Amur is the trackless wasteland of rock, ash and lava pools in south-east Vvardenfell; Molag Mar is its only settlement."
+      },
+      "preventRecursion": true
+    },
+    "6": {
+      "uid": 206,
+      "key": [
+        "Red Mountain",
+        "the volcano",
+        "the crater"
+      ],
+      "keysecondary": [],
+      "comment": "Red Mountain",
+      "content": "Red Mountain is the vast volcano at the centre of Vvardenfell and its dominant feature. The outer slopes are steep and rugged, and the crater is deep and dotted with lava. The Tribunal built the Ghostfence around it, a magical barrier that blocks travel and holds in the diseased weather called blight; it is broken only at Ghostgate. Inside the fence rain never falls and the sun never shines: the only weather is the red, deadly ash-blight. Dagoth Ur and his servants are said to dwell in the crater. Going in is certain death.",
+      "constant": false,
+      "selective": false,
+      "order": 90,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": true,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Red Mountain is the great volcano at the centre of Vvardenfell, sealed inside the Ghostfence, where no sane person goes."
+      },
+      "preventRecursion": true
+    },
+    "7": {
+      "uid": 207,
+      "key": [
+        "Sheogorad"
+      ],
+      "keysecondary": [],
+      "comment": "Sheogorad",
+      "content": "Sheogorad is the large island north of Vvardenfell, together with the countless smaller islands and barren rocks around it, reaching into the Sea of Ghosts. It is a desolate, hostile wilderness, largely uninhabited, scattered with Dwemer and Daedric ruins. Dagon Fel, a Nord fishing village, is the only settlement that ships call at; getting from island to island otherwise is the traveller's own business.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": true,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Sheogorad is the wild island region off the north coast of Vvardenfell; the fishing village of Dagon Fel is its only real settlement."
+      },
+      "preventRecursion": true
+    },
+    "8": {
+      "uid": 208,
+      "key": [
+        "West Gash"
+      ],
+      "keysecondary": [],
+      "comment": "West Gash",
+      "content": "The West Gash is the western highland country of Vvardenfell. It runs from the Sea of Ghosts on the north-west coast south to Balmora, where it is squeezed between the Bitter Coast and the Ashlands. Its main settlements are Balmora and Caldera in the south, the trading village of Gnisis, and the fishing villages of Ald Velothi and Khuul on the north coast. The vegetation is sparse but hardy, and Urshilaku Ashlanders graze herds on it. Muckspunge, chokeweed and roobrush grow there.",
+      "constant": false,
+      "selective": false,
+      "order": 100,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": true,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "The West Gash is the western highlands of Vvardenfell, from Balmora and Caldera in the south to Gnisis, Ald Velothi and Khuul in the north."
+      },
+      "preventRecursion": true
+    },
+    "9": {
+      "uid": 209,
+      "key": [
+        "foyada",
+        "foyadas",
+        "Foyada Mamaea",
+        "Foyada Bani-Dad"
+      ],
+      "keysecondary": [],
+      "comment": "Foyadas",
+      "content": "'Foyada' means 'fire-river' in the Ashlander tongue. Foyadas are the deep, ash-dark ravines that run down from Red Mountain: its lava is very fluid, and in an eruption it pours down them like water, clearing them of plants. Because they have good footing, are clear of brush and run long distances, people use them like roads overland. Foyada Mamaea runs from the mountain south-west to just below Balmora, where an old Dwemer bridge crosses it near Fort Moonmoth, and leads up to Ghostgate. Foyada Bani-Dad runs north-west past Maar Gan to the sea.",
+      "constant": false,
+      "selective": false,
+      "order": 90,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": true,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Foyadas are the long ash-dark ravines cut by lava down the sides of Red Mountain, which people use as roads."
+      },
+      "preventRecursion": true
+    },
+    "10": {
+      "uid": 210,
+      "key": [
+        "Inner Sea",
+        "Sea of Ghosts"
+      ],
+      "keysecondary": [],
+      "comment": "The seas",
+      "content": "The Inner Sea is the water enclosed between the island of Vvardenfell and the mainland of Morrowind, off the island's west and south coasts. The Sea of Ghosts is the cold northern water between Tamriel and the lost northern continent of Atmora; it washes Vvardenfell's north coast and the islands of Sheogorad, and Solstheim lies out in it to the north-west.",
+      "constant": false,
+      "selective": false,
+      "order": 85,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": true,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "The Inner Sea lies between Vvardenfell and mainland Morrowind; the Sea of Ghosts is the cold northern ocean beyond."
+      },
+      "preventRecursion": true
+    },
+    "11": {
+      "uid": 211,
+      "key": [
+        "Hirstaang",
+        "Isinfier",
+        "Moesring",
+        "Felsaad",
+        "Lake Fjalding",
+        "Fjalding"
+      ],
+      "keysecondary": [],
+      "comment": "Solstheim's lands",
+      "content": "Solstheim's south is the Hirstaang Forest, where Fort Frostmoth and Raven Rock stand on the shore. North of it are the snowy Isinfier Plains. The Moesring Mountains fill the north-west, the coldest and wildest part of the island. The Felsaad Coast is the north-east, home of the Skaal. Lake Fjalding, the largest lake on the island, lies toward the north-east and is covered in ice; horkers gather there, and the mead hall of Thirsk stands on its eastern side.",
+      "constant": false,
+      "selective": false,
+      "order": 85,
+      "position": 0,
+      "disable": false,
+      "excludeRecursion": true,
+      "probability": 100,
+      "useProbability": true,
+      "depth": 4,
+      "extensions": {
+        "summary": "Solstheim has forest in the south, snowy plains in the middle, the Moesring Mountains in the north-west and the Felsaad Coast in the north-east."
+      },
+      "preventRecursion": true
+    }
+  }
+}

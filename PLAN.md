@@ -101,7 +101,10 @@ Make "build unmodified OpenMW from source" phase zero: the codebase is large C++
     - [x] the lorebook's selection (see "Lorebook" below)
     - [x] directions between towns from game data (see "Travel" below). Not yet tried in game.
     - [ ] entries for every settlement, region and faction, checked against the game data
-    - [ ] Mournhold: reached by Tribunal's scripted teleport, not a travel service, so it has no route yet
+      - [x] settlements (`llm/lore/settlements.json`, 32 entries): every town, village, Telvanni tower, Ashlander camp and stronghold of Vvardenfell, the Legion forts as one entry, Solstheim's four places and Mournhold. Each is written from the game's own lines about the place (the town's topic as locals, scouts and savants tell it) and its cells and NPC records, as it stands at the start of the game: Raven Rock is still only a site, and nothing of quest outcomes. No routes; the `[Travel]` note has those. "Vivec" alone stays the god: the city needs a second word (city, canton, quarter, travel words) or the player standing in it. Not yet tried in game.
+      - [x] regions (`llm/lore/regions.json`, 12 entries): Vvardenfell's nine regions, foyadas, the two seas, and Solstheim's lands as one entry, from the game's own region topics. Where those disagree with the map (they put Molag Mar and Dagon Fel on Azura's Coast), the cells' regions win. Region entries neither pull in other entries nor are pulled in by them. Not yet tried in game.
+      - [ ] factions
+    - Mournhold has no route on purpose: it is reached by the Tribunal questline's teleport, which nobody on the island knows about. Its lore entry says it is on the mainland and that no one on Vvardenfell can say how to get there.
 
 Phases 2.5 and 3.5 come from [DISTRIBUTION.md](DISTRIBUTION.md), which covers bundling llama-server and the launcher AI tab.
 
